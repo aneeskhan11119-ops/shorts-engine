@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -18,6 +19,12 @@ HF_ENDPOINT_PATH = os.environ.get("HF_ENDPOINT_PATH", "higgsfield-ai/happy-wan/t
 STATE_FILE = "state.json"
 NICHE = "Electrical engineering, semiconductors, ESP32, embedded systems, and everyday tech breakdowns"
 
+GEMINI_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
+]
+
 
 def load_state():
     if os.path.exists(STATE_FILE):
@@ -29,6 +36,13 @@ def load_state():
 def save_state(state):
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2)
+
+
+def parse_json_response(raw_text):
+    text = (raw_text or "").strip()
+    text = re.sub(r"^```(?:json)?\s*", "", text)
+    text = re.sub(r"\s*```$", "", text)
+    return json.loads(text)
 
 
 def generate_content_plan(state):
@@ -63,12 +77,21 @@ Return ONLY valid JSON with these exact keys:
   "upgrade_note": "One sentence explaining how this video improves on previous ones"
 }}
 """
-    response = client.models.generate_content(
-      model="gemini-2.5-flash",
-        contents=prompt,
-        config={"response_mime_type": "application/json"},
-    )
-    return json.loads(response.text)
+    last_error = None
+    for model_name in GEMINI_MODELS:
+        try:
+            print(f"Trying Gemini model: {model_name}")
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config={"response_mime_type": "application/json"},
+            )
+            return parse_json_response(response.text)
+        except Exception as e:
+            print(f"Gemini model {model_name} failed: {e}")
+            last_error = e
+
+    raise RuntimeError(f"All Gemini models failed. Last error: {last_error}")
 
 
 def generate_voiceover(text, output_path="audio.mp3"):
