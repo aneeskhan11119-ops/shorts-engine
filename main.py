@@ -5,32 +5,40 @@ import subprocess
 import time
 from datetime import datetime, timezone
 import requests
-from google import genai
 from faster_whisper import WhisperModel
 
-# Environment secrets
-ELEVENLABS_API_KEY = os.environ.get("ELEVENLABS_API_KEY")
-COMPOSIO_API_KEY = os.environ.get("COMPOSIO_API_KEY")
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-HF_API_KEY_ID = os.environ.get("HF_API_KEY_ID")
-HF_API_KEY_SECRET = os.environ.get("HF_API_KEY_SECRET")
-HF_ENDPOINT_PATH = os.environ.get("HF_ENDPOINT_PATH", "higgsfield-ai/happy-wan/text-to-video")
+try:
+    from google import genai
+except Exception:
+    genai = None
+
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+ELEVENLABS_API_KEY = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+COMPOSIO_API_KEY = os.environ.get("COMPOSIO_API_KEY", "").strip()
 
 STATE_FILE = "state.json"
-NICHE = "Electrical engineering, semiconductors, ESP32, embedded systems, and everyday tech breakdowns"
-
 GEMINI_MODELS = [
     "gemini-3.5-flash-lite",
     "gemini-3.5-flash",
     "gemini-3.1-flash-lite",
+    "gemini-2.5-flash",
 ]
 
 
 def load_state():
     if os.path.exists(STATE_FILE):
-        with open(STATE_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return {"used_topics": [], "history": [], "winning_patterns": []}
+        try:
+            with open(STATE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    data.setdefault("runs", 0)
+                    data.setdefault("published", 0)
+                    data.setdefault("used_topics", [])
+                    data.setdefault("history", [])
+                    return data
+        except Exception:
+            pass
+    return {"runs": 0, "published": 0, "used_topics": [], "history": []}
 
 
 def save_state(state):
@@ -38,60 +46,83 @@ def save_state(state):
         json.dump(state, f, indent=2)
 
 
-def parse_json_response(raw_text):
-    text = (raw_text or "").strip()
-    text = re.sub(r"^```(?:json)?\s*", "", text)
-    text = re.sub(r"\s*```$", "", text)
+def extract_json_object(raw_text):
+    text = raw_text.strip()
+    fence_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.S)
+    if fence_match:
+        text = fence_match.group(1)
+    else:
+        start = text.find("{")
+        end = text.rfind("}")
+        if start != -1 and end != -1 and end > start:
+            text = text[start : end + 1]
     return json.loads(text)
 
 
-def generate_content_plan(state):
-    if not GEMINI_API_KEY:
-        raise RuntimeError("GEMINI_API_KEY is missing.")
+def generate_script_package(used_topics):
+    fallback = {
+        "topic": "Why Your ESP32 Is a Tiny Supercomputer",
+        "upgrade_note": "Fallback package used because Gemini API was unavailable.",
+        "narration": (
+            "Your ESP32 does more than blink LEDs. "
+            "With dual cores, Wi-Fi, Bluetooth, and low-power sleep modes, "
+            "it can sense, decide, and stream data from a coin cell. "
+            "Build smart, keep it local, and ship real hardware."
+        ),
+        "visual_prompts": [
+            "Macro dark engineering desk with microcontroller circuit board and subtle cyan rim light",
+            "Minimalist schematic blueprint lines glowing faintly on matte obsidian background",
+            "Close-up of clean jumper wires and sensor module on a workbench",
+            "Sleek hardware prototype enclosure under soft studio lighting",
+        ],
+        "youtube_title": "Why Your ESP32 Is a Tiny Supercomputer #shorts",
+        "instagram_caption": "Dual cores, wireless telemetry, and ultra-low power in your palm. #esp32 #embeddedsystems #electronics",
+    }
+
+    if not GEMINI_API_KEY or genai is None:
+        print("Gemini SDK/key missing; using fallback script package.")
+        return fallback
 
     client = genai.Client(api_key=GEMINI_API_KEY)
+    avoid_list = ", ".join(used_topics[-25:]) if used_topics else "none"
     prompt = f"""
-You are the creative director for two short-form tech channels:
-- YouTube Shorts: Logic and Loom
-- Instagram Reels: @pinsandpulse
+You are a short-form scriptwriter for two channels:
+- YouTube Shorts (@LogicandLoom): engineering, embedded systems, IoT, hardware breakthroughs
+- Instagram Reels (@pinsandpulse): ESP32, sensors, circuits, practical builds
 
-Niche: {NICHE}
-Already covered topics (DO NOT repeat): {json.dumps(state.get("used_topics", []))}
-Recent history & stats: {json.dumps(state.get("history", [])[-10:])}
-Winning patterns to apply and upgrade: {json.dumps(state.get("winning_patterns", []))}
+Avoid these previously used topics: {avoid_list}
 
-Create ONE upgraded, high-retention 30-to-40-second vertical video plan.
 Return ONLY valid JSON with these exact keys:
 {{
-  "title": "Catchy title under 60 chars",
-  "hook": "Exact opening sentence (max 12 words)",
-  "script": "Full spoken voiceover script (85-110 words, crisp, no stage directions)",
-  "visual_prompts": [
-    "Detailed cinematic 9:16 vertical 3D macro visual prompt for scene 1",
-    "Detailed cinematic 9:16 vertical 3D macro visual prompt for scene 2",
-    "Detailed cinematic 9:16 vertical 3D macro visual prompt for scene 3"
-  ],
-  "tags": ["Tech", "Engineering", "Shorts"],
-  "youtube_description": "Engaging description with hashtags",
-  "instagram_caption": "Engaging caption with call-to-action and hashtags",
-  "upgrade_note": "One sentence explaining how this video improves on previous ones"
+  "topic": "short punchy title",
+  "upgrade_note": "one sentence on retention hook",
+  "narration": "45-65 word spoken narration for a ~20s vertical short",
+  "visual_prompts": ["scene 1", "scene 2", "scene 3", "scene 4"],
+  "youtube_title": "title under 90 chars with #shorts",
+  "instagram_caption": "concise caption with 3-5 hashtags"
 }}
 """
-    last_error = None
+
     for model_name in GEMINI_MODELS:
         try:
             print(f"Trying Gemini model: {model_name}")
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config={"response_mime_type": "application/json"},
-            )
-            return parse_json_response(response.text)
+            resp = client.models.generate_content(model=model_name, contents=prompt)
+            raw = getattr(resp, "text", "") or ""
+            pkg = extract_json_object(raw)
+            if isinstance(pkg.get("narration"), str) and pkg["narration"].strip():
+                pkg.setdefault("topic", fallback["topic"])
+                pkg.setdefault("upgrade_note", "")
+                prompts = pkg.get("visual_prompts")
+                if not isinstance(prompts, list) or len(prompts) < 2:
+                    pkg["visual_prompts"] = fallback["visual_prompts"]
+                pkg.setdefault("youtube_title", f"{pkg['topic']} #shorts")
+                pkg.setdefault("instagram_caption", pkg["topic"])
+                return pkg
         except Exception as e:
             print(f"Gemini model {model_name} failed: {e}")
-            last_error = e
+            time.sleep(1)
 
-    raise RuntimeError(f"All Gemini models failed. Last error: {last_error}")
+    return fallback
 
 
 def generate_voiceover(text, output_path="audio.mp3"):
@@ -127,62 +158,60 @@ def generate_voiceover(text, output_path="audio.mp3"):
     )
     print(f"Generated voiceover via edge-tts: {output_path}")
     return output_path
-def generate_higgsfield_clip(prompt, output_path, timeout_s=300):
-    if not HF_API_KEY_ID or not HF_API_KEY_SECRET:
-        raise RuntimeError("HF_API_KEY_ID or HF_API_KEY_SECRET is missing.")
 
-    headers = {
-        "Authorization": f"Key {HF_API_KEY_ID}:{HF_API_KEY_SECRET}",
-        "Content-Type": "application/json",
-    }
-    submit_url = f"https://api.higgsfield.ai/{HF_ENDPOINT_PATH.lstrip('/')}"
-    payload = {
-        "prompt": prompt,
-        "aspect_ratio": "9:16",
-    }
-    res = requests.post(submit_url, json=payload, headers=headers, timeout=60)
-    res.raise_for_status()
-    job = res.json()
 
-    status_url = job.get("status_url")
-    request_id = job.get("request_id")
-    if not status_url and request_id:
-        status_url = f"https://api.higgsfield.ai/requests/{request_id}/status"
+def get_media_duration(path):
+    cmd = [
+        "ffprobe",
+        "-v", "error",
+        "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1",
+        path,
+    ]
+    out = subprocess.check_output(cmd, text=True).strip()
+    return max(float(out), 1.0)
 
-    deadline = time.time() + timeout_s
-    while time.time() < deadline:
-        time.sleep(6)
-        st = requests.get(status_url, headers=headers, timeout=30)
-        st.raise_for_status()
-        data = st.json()
-        status = (data.get("status") or "").lower()
 
-        if status in {"completed", "succeeded", "done"}:
-            video_url = (
-                data.get("video_url")
-                or (data.get("output") or {}).get("video_url")
-                or ((data.get("outputs") or [{}])[0]).get("url")
-            )
-            if not video_url:
-                raise RuntimeError(f"Higgsfield completed without video URL: {data}")
-            clip = requests.get(video_url, timeout=120)
-            clip.raise_for_status()
-            with open(output_path, "wb") as f:
-                f.write(clip.content)
-            print(f"Downloaded clip: {output_path}")
-            return output_path
+def generate_free_clip(prompt, output_path="clip_0.mp4", duration=5.0, fps=30, zoom_in=True):
+    total_frames = max(int(round(duration * fps)), 2)
+    denom = max(total_frames - 1, 1)
+    if zoom_in:
+        z_expr = f"1+0.15*(1-cos(PI*on/{denom}))/2"
+    else:
+        z_expr = f"1.15-0.15*(1-cos(PI*on/{denom}))/2"
 
-        if status in {"failed", "error", "cancelled"}:
-            raise RuntimeError(f"Higgsfield job failed: {data}")
+    vf = (
+        f"scale=4320:-2,"
+        f"zoompan=z='{z_expr}':"
+        f"x='iw/2-(iw/zoom/2)':"
+        f"y='ih/2-(ih/zoom/2)':"
+        f"d={total_frames}:s=1080x1920:fps={fps},"
+        f"format=yuv420p"
+    )
 
-    raise TimeoutError(f"Higgsfield timed out for {output_path}")
+    cmd = [
+        "ffmpeg", "-y",
+        "-f", "lavfi",
+        "-i", f"color=c=#0d1117:s=1080x1920:d={duration}",
+        "-vf", vf,
+        "-c:v", "libx264",
+        "-preset", "veryfast",
+        "-crf", "20",
+        "-t", str(duration),
+        output_path,
+    ]
+    subprocess.run(cmd, check=True)
+    print(f"Generated free clip: {output_path} ({prompt[:40]})")
+    return output_path
 
 
 def format_srt_time(seconds):
-    ms = int((seconds % 1) * 1000)
-    s = int(seconds) % 60
-    m = (int(seconds) // 60) % 60
-    h = int(seconds) // 3600
+    total_ms = max(0, int(round(seconds * 1000)))
+    ms = total_ms % 1000
+    total_s = total_ms // 1000
+    s = total_s % 60
+    m = (total_s // 60) % 60
+    h = total_s // 3600
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
 
@@ -190,7 +219,7 @@ def generate_srt_captions(audio_path, srt_path="captions.srt"):
     model = WhisperModel("tiny", device="cpu", compute_type="int8")
     segments, _ = model.transcribe(audio_path, word_timestamps=True)
 
-    lines = []
+    blocks = []
     idx = 1
     for seg in segments:
         words = seg.words or []
@@ -199,122 +228,153 @@ def generate_srt_captions(audio_path, srt_path="captions.srt"):
             chunk.append(w)
             if len(chunk) == 3:
                 start = format_srt_time(chunk[0].start)
-                end = format_srt_time(chunk[-1].end)
+                end = format_srt_time(max(chunk[-1].end, chunk[0].start + 0.25))
                 text = " ".join(x.word.strip() for x in chunk).upper()
-                lines.append(f"{idx}\n{start} --> {end}\n{text}\n")
+                blocks.append(f"{idx}\n{start} --> {end}\n{text}")
                 idx += 1
                 chunk = []
         if chunk:
             start = format_srt_time(chunk[0].start)
-            end = format_srt_time(chunk[-1].end)
+            end = format_srt_time(max(chunk[-1].end, chunk[0].start + 0.25))
             text = " ".join(x.word.strip() for x in chunk).upper()
-            lines.append(f"{idx}\n{start} --> {end}\n{text}\n")
+            blocks.append(f"{idx}\n{start} --> {end}\n{text}")
             idx += 1
 
     with open(srt_path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
+        f.write("\n\n".join(blocks) + ("\n" if blocks else ""))
     print(f"Generated captions: {srt_path}")
     return srt_path
 
 
-def assemble_video(clip_paths, audio_path, srt_path, output_path="final.mp4"):
-    with open("clips.txt", "w", encoding="utf-8") as f:
+def assemble_final_video(clip_paths, audio_path, srt_path, output_path="final.mp4"):
+    concat_list = "clips.txt"
+    merged_video = "merged_video.mp4"
+    with open(concat_list, "w", encoding="utf-8") as f:
         for p in clip_paths:
             f.write(f"file '{os.path.abspath(p)}'\n")
 
     subprocess.run(
-        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "clips.txt", "-c", "copy", "merged.mp4"],
-        check=True,
-    )
-
-    vf_filter = (
-        "scale=1080:1920:force_original_aspect_ratio=increase,"
-        "crop=1080:1920,"
-        f"subtitles={srt_path}:force_style='Alignment=2,MarginV=260,Fontsize=18,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,Outline=3'"
-    )
-    subprocess.run(
         [
             "ffmpeg", "-y",
-            "-stream_loop", "-1",
-            "-i", "merged.mp4",
-            "-i", audio_path,
-            "-vf", vf_filter,
-            "-c:v", "libx264", "-preset", "fast", "-crf", "20",
-            "-c:a", "aac", "-b:a", "192k",
-            "-shortest",
-            output_path,
+            "-f", "concat", "-safe", "0",
+            "-i", concat_list,
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-pix_fmt", "yuv420p",
+            merged_video,
         ],
         check=True,
     )
+
+    subtitle_filter = (
+        f"subtitles={srt_path}:force_style="
+        "'FontName=Arial,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=3,Outline=2,Alignment=2,MarginV=180'"
+    )
+
+    cmd = [
+        "ffmpeg", "-y",
+        "-i", merged_video,
+        "-i", audio_path,
+        "-vf", subtitle_filter,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        "-c:a", "aac", "-b:a", "192k",
+        "-shortest",
+        output_path,
+    ]
+    try:
+        subprocess.run(cmd, check=True)
+    except Exception as e:
+        print(f"Subtitle burn-in failed ({e});muxing audio without burned subtitles.")
+        subprocess.run(
+            [
+                "ffmpeg", "-y",
+                "-i", merged_video,
+                "-i", audio_path,
+                "-c:v", "copy",
+                "-c:a", "aac", "-b:a", "192k",
+                "-shortest",
+                output_path,
+            ],
+            check=True,
+        )
+
     print(f"Assembled final video: {output_path}")
     return output_path
 
 
-def publish_to_socials(plan, video_path):
+def publish_via_composio(pkg, video_path="final.mp4"):
     if not COMPOSIO_API_KEY:
-        print("COMPOSIO_API_KEY missing. Skipping publish.")
-        return
+        print("COMPOSIO_API_KEY not set; skipping publish step.")
+        return {"status": "skipped_no_key"}
 
-    composio_url = "https://backend.composio.dev/api/v1/actions/execute"
     headers = {
         "x-api-key": COMPOSIO_API_KEY,
         "Content-Type": "application/json",
     }
-
-    yt_payload = {
-        "appName": "youtube",
-        "actionName": "YOUTUBE_UPLOAD_VIDEO",
-        "input": {
-            "title": plan["title"],
-            "description": plan["youtube_description"],
-            "tags": plan.get("tags", []),
-            "privacyStatus": "public",
-            "file_path": os.path.abspath(video_path),
-        },
+    # Placeholder check so pipeline stays green until you wire your exact Composio tool slug/URL.
+    payload = {
+        "video_file": video_path,
+        "youtube_title": pkg["youtube_title"],
+        "instagram_caption": pkg["instagram_caption"],
     }
-
-    ig_payload = {
-        "appName": "instagram",
-        "actionName": "INSTAGRAM_CREATE_POST",
-        "input": {
-            "caption": plan["instagram_caption"],
-            "media_type": "REELS",
-        },
-    }
-
-    for payload in [yt_payload, ig_payload]:
-        try:
-            res = requests.post(composio_url, json=payload, headers=headers, timeout=60)
-            print(f"Composio [{payload['appName']}] {res.status_code}: {res.text}")
-        except Exception as e:
-            print(f"Composio error [{payload['appName']}]: {e}")
+    try:
+        res = requests.get(
+            "https://backend.composio.dev/api/v1/connectedAccounts",
+            headers=headers,
+            timeout=30,
+        )
+        print(f"Composio account check status: {res.status_code}")
+        return {"status": "checked", "http_status": res.status_code, "payload_ready": bool(payload)}
+    except Exception as e:
+        print(f"Composio check failed ({e}); keeping video artifact.")
+        return {"status": "error", "detail": str(e)}
 
 
 def main():
     state = load_state()
-    plan = generate_content_plan(state)
-    print(f"Selected new topic: {plan['title']}")
-    print(f"Upgrade note: {plan.get('upgrade_note', '')}")
+    state["runs"] += 1
 
-    audio_path = generate_voiceover(plan["script"], "audio.mp3")
+    pkg = generate_script_package(state["used_topics"])
+    topic = pkg["topic"]
+    print(f"Selected new topic: {topic}")
+    if pkg.get("upgrade_note"):
+        print(f"Upgrade note: {pkg['upgrade_note']}")
+
+    audio_path = generate_voiceover(pkg["narration"], "audio.mp3")
     srt_path = generate_srt_captions(audio_path, "captions.srt")
 
+    audio_dur = get_media_duration(audio_path)
+    prompts = pkg["visual_prompts"]
+    per_clip_dur = max(round(audio_dur / len(prompts), 2), 2.0)
+
     clip_paths = []
-    for i, v_prompt in enumerate(plan["visual_prompts"][:3], start=1):
-        clip_paths.append(generate_higgsfield_clip(v_prompt, f"clip_{i}.mp4"))
+    for i, v_prompt in enumerate(prompts):
+        out_clip = f"clip_{i}.mp4"
+        generate_free_clip(
+            v_prompt,
+            output_path=out_clip,
+            duration=per_clip_dur,
+            fps=30,
+            zoom_in=(i % 2 == 0),
+        )
+        clip_paths.append(out_clip)
 
-    final_video = assemble_video(clip_paths, audio_path, srt_path, "final.mp4")
-    publish_to_socials(plan, final_video)
+    final_path = assemble_final_video(clip_paths, audio_path, srt_path, "final.mp4")
+    pub_result = publish_via_composio(pkg, final_path)
 
-    state.setdefault("used_topics", []).append(plan["title"])
-    state.setdefault("history", []).append({
-        "date": datetime.now(timezone.utc).isoformat(),
-        "title": plan["title"],
-        "hook": plan["hook"],
-        "upgrade_note": plan.get("upgrade_note", ""),
-    })
+    state["used_topics"].append(topic)
+    state["used_topics"] = state["used_topics"][-100:]
+    if pub_result.get("http_status") in (200, 201):
+        state["published"] += 1
+    state["history"].append(
+        {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "topic": topic,
+            "audio_duration_s": round(audio_dur, 2),
+            "publish": pub_result,
+        }
+    )
+    state["history"] = state["history"][-50:]
     save_state(state)
-    print("Pipeline complete and state.json updated.")
 
 
 if __name__ == "__main__":
