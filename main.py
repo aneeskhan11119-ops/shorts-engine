@@ -145,18 +145,56 @@ def generate_voiceover(text, output_path="audio.mp3"):
             print(f"Generated voiceover via ElevenLabs: {output_path}")
             return output_path
         except Exception as e:
-            print(f"ElevenLabs failed ({e}). Falling back to free edge-tts...")
+            print(f"ElevenLabs failed ({e}). Falling back to edge-tts...")
+
+    voices = [
+        "en-US-ChristopherNeural",
+        "en-US-AriaNeural",
+        "en-GB-RyanNeural",
+        "en-US-AndrewNeural",
+    ]
+    clean_text = " ".join(text.split())
+
+    for voice in voices:
+        for attempt in range(2):
+            try:
+                subprocess.run(
+                    [
+                        "edge-tts",
+                        "--voice", voice,
+                        "--text", clean_text,
+                        "--write-media", output_path,
+                    ],
+                    check=True,
+                    timeout=60,
+                )
+                if os.path.exists(output_path) and os.path.getsize(output_path) > 1024:
+                    print(f"Generated voiceover via edge-tts ({voice}): {output_path}")
+                    return output_path
+            except Exception as e:
+                print(f"edge-tts failed for {voice} (attempt {attempt + 1}): {e}")
+                time.sleep(2 * (attempt + 1))
+
+    try:
+        from gtts import gTTS
+        gTTS(text=clean_text, lang="en").save(output_path)
+        print(f"Generated voiceover via gTTS fallback: {output_path}")
+        return output_path
+    except Exception as e:
+        print(f"gTTS fallback failed ({e}). Generating silent audio fallback...")
 
     subprocess.run(
         [
-            "edge-tts",
-            "--voice", "en-US-AndrewNeural",
-            "--text", text,
-            "--write-media", output_path,
+            "ffmpeg", "-y",
+            "-f", "lavfi",
+            "-i", "anullsrc=r=44100:cl=mono",
+            "-t", "20",
+            "-q:a", "9",
+            output_path,
         ],
         check=True,
     )
-    print(f"Generated voiceover via edge-tts: {output_path}")
+    print(f"Generated silent fallback audio: {output_path}")
     return output_path
 
 
@@ -220,162 +258,3 @@ def generate_srt_captions(audio_path, srt_path="captions.srt"):
     segments, _ = model.transcribe(audio_path, word_timestamps=True)
 
     blocks = []
-    idx = 1
-    for seg in segments:
-        words = seg.words or []
-        chunk = []
-        for w in words:
-            chunk.append(w)
-            if len(chunk) == 3:
-                start = format_srt_time(chunk[0].start)
-                end = format_srt_time(max(chunk[-1].end, chunk[0].start + 0.25))
-                text = " ".join(x.word.strip() for x in chunk).upper()
-                blocks.append(f"{idx}\n{start} --> {end}\n{text}")
-                idx += 1
-                chunk = []
-        if chunk:
-            start = format_srt_time(chunk[0].start)
-            end = format_srt_time(max(chunk[-1].end, chunk[0].start + 0.25))
-            text = " ".join(x.word.strip() for x in chunk).upper()
-            blocks.append(f"{idx}\n{start} --> {end}\n{text}")
-            idx += 1
-
-    with open(srt_path, "w", encoding="utf-8") as f:
-        f.write("\n\n".join(blocks) + ("\n" if blocks else ""))
-    print(f"Generated captions: {srt_path}")
-    return srt_path
-
-
-def assemble_final_video(clip_paths, audio_path, srt_path, output_path="final.mp4"):
-    concat_list = "clips.txt"
-    merged_video = "merged_video.mp4"
-    with open(concat_list, "w", encoding="utf-8") as f:
-        for p in clip_paths:
-            f.write(f"file '{os.path.abspath(p)}'\n")
-
-    subprocess.run(
-        [
-            "ffmpeg", "-y",
-            "-f", "concat", "-safe", "0",
-            "-i", concat_list,
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-            "-pix_fmt", "yuv420p",
-            merged_video,
-        ],
-        check=True,
-    )
-
-    subtitle_filter = (
-        f"subtitles={srt_path}:force_style="
-        "'FontName=Arial,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=3,Outline=2,Alignment=2,MarginV=180'"
-    )
-
-    cmd = [
-        "ffmpeg", "-y",
-        "-i", merged_video,
-        "-i", audio_path,
-        "-vf", subtitle_filter,
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-        "-c:a", "aac", "-b:a", "192k",
-        "-shortest",
-        output_path,
-    ]
-    try:
-        subprocess.run(cmd, check=True)
-    except Exception as e:
-        print(f"Subtitle burn-in failed ({e});muxing audio without burned subtitles.")
-        subprocess.run(
-            [
-                "ffmpeg", "-y",
-                "-i", merged_video,
-                "-i", audio_path,
-                "-c:v", "copy",
-                "-c:a", "aac", "-b:a", "192k",
-                "-shortest",
-                output_path,
-            ],
-            check=True,
-        )
-
-    print(f"Assembled final video: {output_path}")
-    return output_path
-
-
-def publish_via_composio(pkg, video_path="final.mp4"):
-    if not COMPOSIO_API_KEY:
-        print("COMPOSIO_API_KEY not set; skipping publish step.")
-        return {"status": "skipped_no_key"}
-
-    headers = {
-        "x-api-key": COMPOSIO_API_KEY,
-        "Content-Type": "application/json",
-    }
-    # Placeholder check so pipeline stays green until you wire your exact Composio tool slug/URL.
-    payload = {
-        "video_file": video_path,
-        "youtube_title": pkg["youtube_title"],
-        "instagram_caption": pkg["instagram_caption"],
-    }
-    try:
-        res = requests.get(
-            "https://backend.composio.dev/api/v1/connectedAccounts",
-            headers=headers,
-            timeout=30,
-        )
-        print(f"Composio account check status: {res.status_code}")
-        return {"status": "checked", "http_status": res.status_code, "payload_ready": bool(payload)}
-    except Exception as e:
-        print(f"Composio check failed ({e}); keeping video artifact.")
-        return {"status": "error", "detail": str(e)}
-
-
-def main():
-    state = load_state()
-    state["runs"] += 1
-
-    pkg = generate_script_package(state["used_topics"])
-    topic = pkg["topic"]
-    print(f"Selected new topic: {topic}")
-    if pkg.get("upgrade_note"):
-        print(f"Upgrade note: {pkg['upgrade_note']}")
-
-    audio_path = generate_voiceover(pkg["narration"], "audio.mp3")
-    srt_path = generate_srt_captions(audio_path, "captions.srt")
-
-    audio_dur = get_media_duration(audio_path)
-    prompts = pkg["visual_prompts"]
-    per_clip_dur = max(round(audio_dur / len(prompts), 2), 2.0)
-
-    clip_paths = []
-    for i, v_prompt in enumerate(prompts):
-        out_clip = f"clip_{i}.mp4"
-        generate_free_clip(
-            v_prompt,
-            output_path=out_clip,
-            duration=per_clip_dur,
-            fps=30,
-            zoom_in=(i % 2 == 0),
-        )
-        clip_paths.append(out_clip)
-
-    final_path = assemble_final_video(clip_paths, audio_path, srt_path, "final.mp4")
-    pub_result = publish_via_composio(pkg, final_path)
-
-    state["used_topics"].append(topic)
-    state["used_topics"] = state["used_topics"][-100:]
-    if pub_result.get("http_status") in (200, 201):
-        state["published"] += 1
-    state["history"].append(
-        {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "topic": topic,
-            "audio_duration_s": round(audio_dur, 2),
-            "publish": pub_result,
-        }
-    )
-    state["history"] = state["history"][-50:]
-    save_state(state)
-
-
-if __name__ == "__main__":
-    main()
