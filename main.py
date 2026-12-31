@@ -95,27 +95,38 @@ Return ONLY valid JSON with these exact keys:
 
 
 def generate_voiceover(text, output_path="audio.mp3"):
-    if not ELEVENLABS_API_KEY:
-        raise RuntimeError("ELEVENLABS_API_KEY is missing.")
+    if ELEVENLABS_API_KEY:
+        try:
+            url = "https://api.elevenlabs.io/v1/text-to-speech/21m00Tcm4TlvDq8ikWAM"
+            headers = {
+                "xi-api-key": ELEVENLABS_API_KEY,
+                "Content-Type": "application/json",
+            }
+            payload = {
+                "text": text,
+                "model_id": "eleven_turbo_v2_5",
+                "voice_settings": {"stability": 0.45, "similarity_boost": 0.78},
+            }
+            res = requests.post(url, json=payload, headers=headers, timeout=60)
+            res.raise_for_status()
+            with open(output_path, "wb") as f:
+                f.write(res.content)
+            print(f"Generated voiceover via ElevenLabs: {output_path}")
+            return output_path
+        except Exception as e:
+            print(f"ElevenLabs failed ({e}). Falling back to free edge-tts...")
 
-    url = "https://api.elevenlabs.io/v1/text-to-speech/21m00Tcm4TlvDq8ikWAM"
-    headers = {
-        "xi-api-key": ELEVENLABS_API_KEY,
-        "Content-Type": "application/json",
-    }
-    payload = {
-        "text": text,
-        "model_id": "eleven_turbo_v2_5",
-        "voice_settings": {"stability": 0.45, "similarity_boost": 0.78},
-    }
-    res = requests.post(url, json=payload, headers=headers, timeout=60)
-    res.raise_for_status()
-    with open(output_path, "wb") as f:
-        f.write(res.content)
-    print(f"Generated voiceover: {output_path}")
+    subprocess.run(
+        [
+            "edge-tts",
+            "--voice", "en-US-AndrewNeural",
+            "--text", text,
+            "--write-media", output_path,
+        ],
+        check=True,
+    )
+    print(f"Generated voiceover via edge-tts: {output_path}")
     return output_path
-
-
 def generate_higgsfield_clip(prompt, output_path, timeout_s=300):
     if not HF_API_KEY_ID or not HF_API_KEY_SECRET:
         raise RuntimeError("HF_API_KEY_ID or HF_API_KEY_SECRET is missing.")
