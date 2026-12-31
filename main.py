@@ -221,40 +221,4 @@ def generate_free_clip(prompt, output_path="clip_0.mp4", duration=5.0, fps=30, z
     vf = (
         f"scale=4320:-2,"
         f"zoompan=z='{z_expr}':"
-        f"x='iw/2-(iw/zoom/2)':"
-        f"y='ih/2-(ih/zoom/2)':"
-        f"d={total_frames}:s=1080x1920:fps={fps},"
-        f"format=yuv420p"
-    )
-
-    cmd = [
-        "ffmpeg", "-y",
-        "-f", "lavfi",
-        "-i", f"color=c=#0d1117:s=1080x1920:d={duration}",
-        "-vf", vf,
-        "-c:v", "libx264",
-        "-preset", "veryfast",
-        "-crf", "20",
-        "-t", str(duration),
-        output_path,
-    ]
-    subprocess.run(cmd, check=True)
-    print(f"Generated free clip: {output_path} ({prompt[:40]})")
-    return output_path
-
-
-def format_srt_time(seconds):
-    total_ms = max(0, int(round(seconds * 1000)))
-    ms = total_ms % 1000
-    total_s = total_ms // 1000
-    s = total_s % 60
-    m = (total_s // 60) % 60
-    h = total_s // 3600
-    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
-
-
-def generate_srt_captions(audio_path, srt_path="captions.srt"):
-    model = WhisperModel("tiny", device="cpu", compute_type="int8")
-    segments, _ = model.transcribe(audio_path, word_timestamps=True)
-
-    blocks = []
+        f
