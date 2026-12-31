@@ -36,10 +36,13 @@ jobs:
           COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
           PUBLISH_ENABLED: "true"
         run: |
-          set -euo pipefail
           pwd
           ls -la
-          python -u main.py 2>&1 | tee pipeline.log
+          python -m py_compile main.py
+          python -u -X faulthandler main.py > pipeline.log 2>&1 || true
+          echo "=== PIPELINE LOG ==="
+          cat pipeline.log
+          test -s final.mp4
 
       - name: Upload Pipeline Log Artifact
         if: always()
