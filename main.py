@@ -218,7 +218,19 @@ def generate_free_clip(prompt, output_path="clip_0.mp4", duration=5.0, fps=30, z
     else:
         z_expr = f"1.15-0.15*(1-cos(PI*on/{denom}))/2"
 
-    vf = (
-        f"scale=4320:-2,"
-        f"zoompan=z='{z_expr}':"
-        f
+    vf = f"scale=4320:-2,zoompan=z='{z_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={total_frames}:s=1080x1920:fps={fps},format=yuv420p"
+
+    cmd = [
+        "ffmpeg", "-y",
+        "-f", "lavfi",
+        "-i", f"color=c=#0d1117:s=1080x1920:d={duration}",
+        "-vf", vf,
+        "-c:v", "libx264",
+        "-preset", "veryfast",
+        "-crf", "20",
+        "-t", str(duration),
+        output_path,
+    ]
+    subprocess.run(cmd, check=True)
+    print(f"Generated free clip: {output_path} ({prompt[:40]})")
+    return output_path
