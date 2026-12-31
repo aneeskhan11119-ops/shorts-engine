@@ -38,7 +38,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           HF_API_KEY_ID: ${{ secrets.HF_API_KEY_ID }}
           HF_API_KEY_SECRET: ${{ secrets.HF_API_KEY_SECRET }}
-         HF_ENDPOINT_PATH: "alibaba/wan-3.0-prime/text-to-video"
+          HF_ENDPOINT_PATH: "alibaba/wan-3.0-prime/text-to-video"
         run: |
           python main.py
 
