@@ -27,7 +27,7 @@ jobs:
       - name: Install Python Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests google-genai faster-whisper edge-tts gTTS
+          pip install --upgrade requests google-genai faster-whisper av edge-tts gTTS
 
       - name: Run Automation Pipeline
         env:
@@ -38,8 +38,6 @@ jobs:
         run: |
           set -u
           python -m py_compile main.py
-          head -n 5 main.py
-          tail -n 10 main.py
           set +e
           python -u -X faulthandler main.py > pipeline.log 2>&1
           RC=$?
