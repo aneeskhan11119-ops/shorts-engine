@@ -1,7 +1,8 @@
 {
   "used_topics": [
     "ESP32 Deep Sleep Power Hack",
-    "The 10-Cent Chip That Saves Burned ESP32s"
+    "The 10-Cent Chip That Saves Burned ESP32s",
+    "The I2C Address Collision Trap"
   ],
   "history": [
     {
@@ -31,12 +32,26 @@
           "status": "skipped_no_account"
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T07:21:08.530125+00:00",
+      "topic": "The I2C Address Collision Trap",
+      "audio_duration_s": 23.57,
+      "publish": {
+        "status": "completed",
+        "youtube": {
+          "status": "skipped_no_account"
+        },
+        "instagram": {
+          "status": "skipped_no_account"
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 2,
+  "runs": 3,
   "published": 0
 }
