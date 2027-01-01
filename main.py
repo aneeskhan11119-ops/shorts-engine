@@ -389,59 +389,76 @@ def publish_via_composio(pkg, video_path="final.mp4"):
     accounts = []
     try:
         acc_res = requests.get(
-            "https://backend.composio.dev/api/v1/connectedAccounts",
+            "https://backend.composio.dev/api/v3/connected_accounts",
             headers=headers,
+            params={"statuses": "ACTIVE"},
             timeout=30,
         )
-        print(f"Composio connectedAccounts status: {acc_res.status_code}")
+        print(f"Composio v3 connected_accounts status: {acc_res.status_code}")
         if acc_res.ok:
             data = acc_res.json()
-            accounts = data.get("items") or data.get("connectedAccounts") or []
+            accounts = data.get("items") or data.get("connected_accounts") or []
+            print(f"Found {len(accounts)} active Composio account(s).")
+        else:
+            print(f"Composio v3 connected_accounts body: {acc_res.text[:400]}")
     except Exception as e:
-        print(f"Composio connectedAccounts check failed: {e}")
+        print(f"Composio v3 connected_accounts check failed: {e}")
 
-    def find_account_id(app_hint):
+    def find_account(app_hint):
         for acc in accounts:
-            app_name = str(acc.get("appName") or acc.get("toolkit") or "").lower()
+            toolkit = acc.get("toolkit") or {}
+            slug = str(
+                toolkit.get("slug")
+                or acc.get("appName")
+                or acc.get("toolkitSlug")
+                or ""
+            ).lower()
             status = str(acc.get("status") or "").upper()
-            if app_hint in app_name and status in ("ACTIVE", "CONNECTED", ""):
-                return acc.get("id") or acc.get("connectedAccountId")
-        return None
+            if app_hint in slug and status in ("ACTIVE", "CONNECTED", ""):
+                return (
+                    acc.get("id") or acc.get("connectedAccountId"),
+                    acc.get("user_id") or acc.get("userId") or acc.get("entityId") or "default",
+                )
+        return None, None
 
-    yt_account_id = find_account_id("youtube")
-    ig_account_id = find_account_id("instagram")
+    yt_account_id, yt_user_id = find_account("youtube")
+    ig_account_id, ig_user_id = find_account("instagram")
 
     yt_action = os.environ.get("COMPOSIO_YT_ACTION", "YOUTUBE_UPLOAD_VIDEO").strip()
     ig_action = os.environ.get("COMPOSIO_IG_ACTION", "INSTAGRAM_PUBLISH_REEL").strip()
 
-    def run_action(action_name, connected_account_id, input_payload):
+    def run_tool(tool_slug, connected_account_id, user_id, arguments):
         if not connected_account_id:
-            print(f"No active Composio account found for {action_name}; skipping.")
+            print(f"No active Composio account found for {tool_slug}; skipping.")
             return {"status": "skipped_no_account"}
-        url = f"https://backend.composio.dev/api/v2/actions/{action_name}/execute"
+        url = f"https://backend.composio.dev/api/v3/tools/execute/{tool_slug}"
         body = {
-            "connectedAccountId": connected_account_id,
-            "input": input_payload,
+            "connected_account_id": connected_account_id,
+            "user_id": user_id,
+            "arguments": arguments,
         }
         try:
             res = requests.post(url, headers=headers, json=body, timeout=120)
-            print(f"Composio {action_name} status: {res.status_code}")
+            print(f"Composio {tool_slug} status: {res.status_code}")
             try:
                 parsed = res.json()
             except Exception:
                 parsed = res.text[:400]
+            if not res.ok:
+                print(f"Composio {tool_slug} response: {str(parsed)[:400]}")
             return {
                 "status": "ok" if res.ok else "error",
                 "http_status": res.status_code,
                 "response": parsed,
             }
         except Exception as e:
-            print(f"Composio {action_name} failed: {e}")
+            print(f"Composio {tool_slug} failed: {e}")
             return {"status": "error", "detail": str(e)}
 
-    yt_result = run_action(
+    yt_result = run_tool(
         yt_action,
         yt_account_id,
+        yt_user_id,
         {
             "title": pkg["youtube_title"][:95],
             "description": f"{pkg['topic']}\n\n{pkg['instagram_caption']}",
@@ -450,9 +467,10 @@ def publish_via_composio(pkg, video_path="final.mp4"):
         },
     )
 
-    ig_result = run_action(
+    ig_result = run_tool(
         ig_action,
         ig_account_id,
+        ig_user_id,
         {
             "caption": pkg["instagram_caption"],
             "media_type": "REELS",
