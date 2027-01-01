@@ -16,7 +16,8 @@
     "The Flash Memory Wear-Out Trap",
     "The Crystal Load Capacitor Mismatch",
     "The Relay Back EMF Spike",
-    "The Brownout Reset Trap"
+    "The Brownout Reset Trap",
+    "The Logic Analyzer Sampling Trap"
   ],
   "history": [
     {
@@ -513,12 +514,37 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T21:59:13.522958+00:00",
+      "topic": "The Logic Analyzer Sampling Trap",
+      "audio_duration_s": 22.73,
+      "publish": {
+        "status": "completed",
+        "public_video_url": "https://raw.githubusercontent.com/aneeskhan11119-ops/shorts-engine/8df9ceb9cfdca55b08fad4e2cb95ae999ec42b91/final.mp4",
+        "youtube": {
+          "status": "ok",
+          "video_id": "5oKlmMvjAbI"
+        },
+        "instagram": {
+          "status": "ok",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "id": "18626856304067608"
+            },
+            "successful": true,
+            "error": null,
+            "log_id": "log_sYKkMlttFpQR"
+          }
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 17,
-  "published": 7
+  "runs": 18,
+  "published": 8
 }
