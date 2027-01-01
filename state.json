@@ -6,7 +6,8 @@
     "The Pull-Up Resistor Trap",
     "The Logic Level Shifter Mistake",
     "The Decoupling Capacitor Secret",
-    "The Serial Monitor Ghost Write"
+    "The Serial Monitor Ghost Write",
+    "The Phantom I2C Pull-Up Failure"
   ],
   "history": [
     {
@@ -172,12 +173,50 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T08:02:15.665601+00:00",
+      "topic": "The Phantom I2C Pull-Up Failure",
+      "audio_duration_s": 23.81,
+      "publish": {
+        "status": "completed",
+        "youtube": {
+          "status": "error",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "message": "[Errno 2] No such file or directory: '/home/runner/work/shorts-engine/shorts-engine/final.mp4'",
+              "status_code": 200
+            },
+            "successful": false,
+            "error": "[Errno 2] No such file or directory: '/home/runner/work/shorts-engine/shorts-engine/final.mp4'",
+            "log_id": "log_ePmRzqDVyNIJ"
+          }
+        },
+        "instagram": {
+          "status": "error",
+          "step": "create_container",
+          "response": {
+            "status": "error",
+            "http_status": 200,
+            "response": {
+              "data": {
+                "message": "Failed to create container (status 400). Response: {\"error\":{\"message\":\"Unsupported post request. Object with ID '122132521875504830' does not exist, cannot be loaded due to missing permissions, or does not support this operation\",\"type\":\"IGApiException\",\"code\":100,\"error_subcode\":33,\"fbtrace_id\":\"AD7B4R3yuLGtaYQG9wyKkeM\"}}",
+                "status_code": 400
+              },
+              "successful": false,
+              "error": "Failed to create container (status 400). Response: {\"error\":{\"message\":\"Unsupported post request. Object with ID '122132521875504830' does not exist, cannot be loaded due to missing permissions, or does not support this operation\",\"type\":\"IGApiException\",\"code\":100,\"error_subcode\":33,\"fbtrace_id\":\"AD7B4R3yuLGtaYQG9wyKkeM\"}}",
+              "log_id": "log_4hZ2HhJz3v5s"
+            }
+          }
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 7,
+  "runs": 8,
   "published": 3
 }
