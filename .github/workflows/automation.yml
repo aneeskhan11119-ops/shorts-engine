@@ -36,12 +36,20 @@ jobs:
           COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
           PUBLISH_ENABLED: "true"
         run: |
-          pwd
-          ls -la
+          set -u
           python -m py_compile main.py
-          python -u -X faulthandler main.py > pipeline.log 2>&1 || true
+          head -n 5 main.py
+          tail -n 10 main.py
+          set +e
+          python -u -X faulthandler main.py > pipeline.log 2>&1
+          RC=$?
+          set -e
+          echo "PYTHON_EXIT_CODE=$RC"
           echo "=== PIPELINE LOG ==="
-          cat pipeline.log
+          cat pipeline.log || true
+          echo "=== FILES AFTER RUN ==="
+          ls -la
+          test "$RC" -eq 0
           test -s final.mp4
 
       - name: Upload Pipeline Log Artifact
@@ -53,6 +61,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Save Updated Memory & Stats
+        if: success()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
