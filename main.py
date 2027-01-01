@@ -12,9 +12,23 @@ try:
 except Exception:
     genai = None
 
+try:
+    from google.oauth2.credentials import Credentials
+    from google.auth.transport.requests import Request
+    from googleapiclient.discovery import build
+    from googleapiclient.http import MediaFileUpload
+except Exception:
+    Credentials = None
+    Request = None
+    build = None
+    MediaFileUpload = None
+
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 ELEVENLABS_API_KEY = os.environ.get("ELEVENLABS_API_KEY", "").strip()
 COMPOSIO_API_KEY = os.environ.get("COMPOSIO_API_KEY", "").strip()
+YT_CLIENT_ID = os.environ.get("YT_CLIENT_ID", "").strip()
+YT_CLIENT_SECRET = os.environ.get("YT_CLIENT_SECRET", "").strip()
+YT_REFRESH_TOKEN = os.environ.get("YT_REFRESH_TOKEN", "").strip()
 
 STATE_FILE = "state.json"
 GEMINI_MODELS = [
@@ -428,15 +442,79 @@ def upload_to_public_url(file_path):
     return None
 
 
-def publish_via_composio(pkg, video_path="final.mp4"):
+def upload_to_youtube_direct(pkg, video_path="final.mp4"):
+    if not all([YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN]):
+        print("Missing YT_CLIENT_ID/YT_CLIENT_SECRET/YT_REFRESH_TOKEN; skipping YouTube upload.")
+        return {"status": "skipped_missing_secrets"}
+
+    if Credentials is None or build is None or MediaFileUpload is None:
+        print("google-api-python-client / google-auth not installed; skipping YouTube upload.")
+        return {"status": "skipped_missing_packages"}
+
+    try:
+        creds = Credentials(
+            token=None,
+            refresh_token=YT_REFRESH_TOKEN,
+            token_uri="https://oauth2.googleapis.com/token",
+            client_id=YT_CLIENT_ID,
+            client_secret=YT_CLIENT_SECRET,
+            scopes=["https://www.googleapis.com/auth/youtube.upload"],
+        )
+        creds.refresh(Request())
+
+        youtube = build("youtube", "v3", credentials=creds)
+
+        title = pkg["youtube_title"][:95]
+        description = f"{pkg['topic']}\n\n{pkg['instagram_caption']}"
+        if "#shorts" not in title.lower() and "#shorts" not in description.lower():
+            description = f"{description}\n\n#Shorts"
+
+        body = {
+            "snippet": {
+                "title": title,
+                "description": description[:5000],
+                "tags": ["shorts", "esp32", "electronics", "embedded", "iot"],
+                "categoryId": "28",
+            },
+            "status": {
+                "privacyStatus": "public",
+                "selfDeclaredMadeForKids": False,
+            },
+        }
+
+        media = MediaFileUpload(video_path, mimetype="video/mp4", chunksize=-1, resumable=True)
+        request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
+
+        response = None
+        while response is None:
+            _, response = request.next_chunk()
+
+        video_id = response.get("id")
+        print(f"YouTube upload SUCCESS! Video ID: {video_id} -> https://youtube.com/shorts/{video_id}")
+        return {"status": "ok", "video_id": video_id}
+    except Exception as e:
+        print(f"YouTube direct upload failed: {e}")
+        return {"status": "error", "detail": str(e)}
+
+
+def publish_all(pkg, video_path="final.mp4"):
     enabled = os.environ.get("PUBLISH_ENABLED", "true").strip().lower() in ("1", "true", "yes")
     if not enabled:
         print("PUBLISH_ENABLED is false; skipping social publish.")
         return {"status": "skipped_disabled", "youtube": "skipped", "instagram": "skipped"}
 
+    # 1. Upload directly to YouTube Shorts via YouTube Data API v3
+    yt_result = upload_to_youtube_direct(pkg, video_path)
+
+    # 2. Publish to Instagram Reels via Composio (using immutable GitHub raw SHA URL)
     if not COMPOSIO_API_KEY:
-        print("COMPOSIO_API_KEY not set; skipping publish step.")
-        return {"status": "skipped_no_key", "youtube": "skipped", "instagram": "skipped"}
+        print("COMPOSIO_API_KEY not set; skipping Instagram publish step.")
+        return {
+            "status": "completed",
+            "public_video_url": None,
+            "youtube": yt_result,
+            "instagram": {"status": "skipped_no_key"},
+        }
 
     local_video_path = os.path.abspath(video_path)
     public_video_url = upload_to_public_url(video_path)
@@ -482,10 +560,7 @@ def publish_via_composio(pkg, video_path="final.mp4"):
                 )
         return None, None
 
-    yt_account_id, yt_user_id = find_account("youtube")
     ig_account_id, ig_user_id = find_account("instagram")
-
-    yt_action = os.environ.get("COMPOSIO_YT_ACTION", "YOUTUBE_UPLOAD_VIDEO").strip()
 
     def run_tool(tool_slug, connected_account_id, user_id, arguments):
         if not connected_account_id:
@@ -517,46 +592,6 @@ def publish_via_composio(pkg, video_path="final.mp4"):
             print(f"Composio {tool_slug} failed: {e}")
             return {"status": "error", "detail": str(e)}
 
-    # 1. Upload to YouTube Shorts (uses Composio remote file object or public URL)
-    yt_result = {"status": "skipped_no_account"}
-    if yt_account_id:
-        yt_args = {
-            "title": pkg["youtube_title"][:95],
-            "description": f"{pkg['topic']}\n\n{pkg['instagram_caption']}",
-            "privacyStatus": "public",
-            "categoryId": "28",
-            "tags": ["shorts", "esp32", "electronics", "embedded", "iot"],
-        }
-
-        # Try 1: Composio's native FileUploadable object (direct HTTPS URL)
-        yt_result = run_tool(
-            yt_action,
-            yt_account_id,
-            yt_user_id,
-            {
-                **yt_args,
-                "videoFilePath": {
-                    "name": os.path.basename(video_path),
-                    "mimetype": "video/mp4",
-                    "s3key": ig_video_ref,
-                },
-            },
-        )
-
-        # Try 2: Fallback to passing the public HTTPS URL directly if schema expects a string/URL
-        if yt_result.get("status") != "ok":
-            print("YouTube upload Try 1 failed; trying direct URL string...")
-            yt_result = run_tool(
-                yt_action,
-                yt_account_id,
-                yt_user_id,
-                {
-                    **yt_args,
-                    "videoFilePath": ig_video_ref,
-                },
-            )
-
-    # 2. Auto-fetch real Instagram Business User ID
     ig_business_id = os.environ.get("INSTAGRAM_USER_ID", "").strip()
     if ig_account_id and not ig_business_id:
         ig_info = run_tool("INSTAGRAM_GET_USER_INFO", ig_account_id, ig_user_id, {})
@@ -568,7 +603,6 @@ def publish_via_composio(pkg, video_path="final.mp4"):
                     ig_business_id = str(d.get("id") or d.get("user_id") or "").strip()
                     print(f"Fetched Instagram user ID: {ig_business_id}")
 
-    # 3. Create Reel container and publish (uses immutable public GitHub raw SHA URL)
     if ig_account_id and ig_business_id:
         ig_container = run_tool(
             "INSTAGRAM_CREATE_MEDIA_CONTAINER",
@@ -663,7 +697,7 @@ def main():
         clip_paths.append(out_clip)
 
     final_path = assemble_final_video(clip_paths, audio_path, srt_path, "final.mp4")
-    pub_result = publish_via_composio(pkg, final_path)
+    pub_result = publish_all(pkg, final_path)
 
     state["used_topics"].append(topic)
     state["used_topics"] = state["used_topics"][-100:]
