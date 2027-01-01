@@ -346,7 +346,9 @@ def assemble_final_video(clip_paths, audio_path, srt_path, output_path="final.mp
         "-i", audio_path,
         "-vf", subtitle_filter,
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-        "-c:a", "aac", "-b:a", "192k",
+        "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
+        "-movflags", "+faststart",
         "-shortest",
         output_path,
     ]
@@ -360,7 +362,8 @@ def assemble_final_video(clip_paths, audio_path, srt_path, output_path="final.mp
                 "-i", merged_video,
                 "-i", audio_path,
                 "-c:v", "copy",
-                "-c:a", "aac", "-b:a", "192k",
+                "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
+                "-movflags", "+faststart",
                 "-shortest",
                 output_path,
             ],
@@ -372,24 +375,26 @@ def assemble_final_video(clip_paths, audio_path, srt_path, output_path="final.mp
 
 
 def upload_to_public_url(file_path):
-    # Primary: catbox.moe (free, direct HTTPS link)
-    try:
-        with open(file_path, "rb") as f:
-            res = requests.post(
-                "https://catbox.moe/user/api.php",
-                data={"reqtype": "fileupload"},
-                files={"fileToUpload": (os.path.basename(file_path), f, "video/mp4")},
-                timeout=120,
-            )
-        if res.ok and res.text.strip().startswith("https://"):
-            url = res.text.strip()
-            print(f"Uploaded public video URL (catbox): {url}")
+    # Primary: push final.mp4 to your GitHub repo so Meta gets a fast, reliable raw.githubusercontent.com URL
+    repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    ref = os.environ.get("GITHUB_REF_NAME", "main").strip() or "main"
+    if repo and os.environ.get("GITHUB_ACTIONS", "").lower() == "true":
+        try:
+            subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
+            subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
+            subprocess.run(["git", "add", "-f", file_path], check=True)
+            diff_res = subprocess.run(["git", "diff", "--cached", "--quiet"])
+            if diff_res.returncode != 0:
+                subprocess.run(["git", "commit", "-m", "chore: update final.mp4 for publishing [skip ci]"], check=True)
+                subprocess.run(["git", "push", "origin", ref], check=True)
+            url = f"https://raw.githubusercontent.com/{repo}/{ref}/{os.path.basename(file_path)}"
+            print(f"Uploaded public video URL (GitHub raw): {url}")
+            time.sleep(5)
             return url
-        print(f"catbox upload failed: {res.status_code} {res.text[:200]}")
-    except Exception as e:
-        print(f"catbox upload error: {e}")
+        except Exception as e:
+            print(f"GitHub raw upload failed ({e}); falling back to tmpfiles.org...")
 
-    # Fallback: tmpfiles.org (free temporary direct HTTPS link)
+    # Fallback: tmpfiles.org
     try:
         with open(file_path, "rb") as f:
             res = requests.post(
