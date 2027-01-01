@@ -371,6 +371,45 @@ def assemble_final_video(clip_paths, audio_path, srt_path, output_path="final.mp
     return output_path
 
 
+def upload_to_public_url(file_path):
+    # Primary: catbox.moe (free, direct HTTPS link)
+    try:
+        with open(file_path, "rb") as f:
+            res = requests.post(
+                "https://catbox.moe/user/api.php",
+                data={"reqtype": "fileupload"},
+                files={"fileToUpload": (os.path.basename(file_path), f, "video/mp4")},
+                timeout=120,
+            )
+        if res.ok and res.text.strip().startswith("https://"):
+            url = res.text.strip()
+            print(f"Uploaded public video URL (catbox): {url}")
+            return url
+        print(f"catbox upload failed: {res.status_code} {res.text[:200]}")
+    except Exception as e:
+        print(f"catbox upload error: {e}")
+
+    # Fallback: tmpfiles.org (free temporary direct HTTPS link)
+    try:
+        with open(file_path, "rb") as f:
+            res = requests.post(
+                "https://tmpfiles.org/api/v1/upload",
+                files={"file": (os.path.basename(file_path), f, "video/mp4")},
+                timeout=120,
+            )
+        if res.ok:
+            raw_url = res.json().get("data", {}).get("url", "")
+            if raw_url:
+                direct_url = raw_url.replace("tmpfiles.org/", "tmpfiles.org/dl/", 1)
+                print(f"Uploaded public video URL (tmpfiles): {direct_url}")
+                return direct_url
+        print(f"tmpfiles upload failed: {res.status_code} {res.text[:200]}")
+    except Exception as e:
+        print(f"tmpfiles upload error: {e}")
+
+    return None
+
+
 def publish_via_composio(pkg, video_path="final.mp4"):
     enabled = os.environ.get("PUBLISH_ENABLED", "true").strip().lower() in ("1", "true", "yes")
     if not enabled:
@@ -380,6 +419,9 @@ def publish_via_composio(pkg, video_path="final.mp4"):
     if not COMPOSIO_API_KEY:
         print("COMPOSIO_API_KEY not set; skipping publish step.")
         return {"status": "skipped_no_key", "youtube": "skipped", "instagram": "skipped"}
+
+    public_video_url = upload_to_public_url(video_path)
+    video_ref = public_video_url or os.path.abspath(video_path)
 
     headers = {
         "x-api-key": COMPOSIO_API_KEY,
@@ -425,7 +467,6 @@ def publish_via_composio(pkg, video_path="final.mp4"):
     ig_account_id, ig_user_id = find_account("instagram")
 
     yt_action = os.environ.get("COMPOSIO_YT_ACTION", "YOUTUBE_UPLOAD_VIDEO").strip()
-    ig_business_id = os.environ.get("INSTAGRAM_USER_ID", "122132521875504830").strip()
 
     def run_tool(tool_slug, connected_account_id, user_id, arguments):
         if not connected_account_id:
@@ -457,6 +498,7 @@ def publish_via_composio(pkg, video_path="final.mp4"):
             print(f"Composio {tool_slug} failed: {e}")
             return {"status": "error", "detail": str(e)}
 
+    # 1. Upload to YouTube Shorts
     yt_result = run_tool(
         yt_action,
         yt_account_id,
@@ -467,51 +509,72 @@ def publish_via_composio(pkg, video_path="final.mp4"):
             "privacyStatus": "public",
             "categoryId": "28",
             "tags": ["shorts", "esp32", "electronics", "embedded", "iot"],
-            "videoFilePath": os.path.abspath(video_path),
+            "videoFilePath": video_ref,
         },
     )
 
-    ig_container = run_tool(
-        "INSTAGRAM_CREATE_MEDIA_CONTAINER",
-        ig_account_id,
-        ig_user_id,
-        {
-            "ig_user_id": ig_business_id,
-            "caption": pkg["instagram_caption"],
-            "media_type": "REELS",
-            "video_url": os.path.abspath(video_path),
-        },
-    )
+    # 2. Auto-fetch real Instagram Business User ID
+    ig_business_id = os.environ.get("INSTAGRAM_USER_ID", "").strip()
+    if ig_account_id and not ig_business_id:
+        ig_info = run_tool("INSTAGRAM_GET_USER_INFO", ig_account_id, ig_user_id, {})
+        if ig_info.get("status") == "ok":
+            info_data = ig_info.get("response") or {}
+            if isinstance(info_data, dict):
+                d = info_data.get("data") or info_data
+                if isinstance(d, dict):
+                    ig_business_id = str(d.get("id") or d.get("user_id") or "").strip()
+                    print(f"Fetched Instagram user ID: {ig_business_id}")
 
-    creation_id = None
-    if ig_container.get("status") == "ok":
-        resp_data = ig_container.get("response") or {}
-        if isinstance(resp_data, dict):
-            creation_id = (
-                resp_data.get("data", {}).get("id")
-                or resp_data.get("id")
-                or resp_data.get("creation_id")
-            )
-
-    if creation_id:
-        ig_result = run_tool(
-            "INSTAGRAM_CREATE_POST",
+    # 3. Create Reel container and publish
+    if ig_account_id and ig_business_id:
+        ig_container = run_tool(
+            "INSTAGRAM_CREATE_MEDIA_CONTAINER",
             ig_account_id,
             ig_user_id,
             {
                 "ig_user_id": ig_business_id,
-                "creation_id": str(creation_id),
+                "caption": pkg["instagram_caption"],
+                "media_type": "REELS",
+                "video_url": video_ref,
             },
         )
+
+        creation_id = None
+        if ig_container.get("status") == "ok":
+            resp_data = ig_container.get("response") or {}
+            if isinstance(resp_data, dict):
+                creation_id = (
+                    resp_data.get("data", {}).get("id")
+                    or resp_data.get("id")
+                    or resp_data.get("creation_id")
+                )
+
+        if creation_id:
+            ig_result = run_tool(
+                "INSTAGRAM_CREATE_POST",
+                ig_account_id,
+                ig_user_id,
+                {
+                    "ig_user_id": ig_business_id,
+                    "creation_id": str(creation_id),
+                },
+            )
+        else:
+            ig_result = {
+                "status": "error",
+                "step": "create_container",
+                "response": ig_container,
+            }
     else:
         ig_result = {
             "status": "error",
-            "step": "create_container",
-            "response": ig_container,
+            "step": "missing_ig_user_id",
+            "detail": "Could not fetch Instagram Business User ID.",
         }
 
     return {
         "status": "completed",
+        "public_video_url": public_video_url,
         "youtube": yt_result,
         "instagram": ig_result,
     }
