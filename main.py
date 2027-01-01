@@ -517,20 +517,44 @@ def publish_via_composio(pkg, video_path="final.mp4"):
             print(f"Composio {tool_slug} failed: {e}")
             return {"status": "error", "detail": str(e)}
 
-    # 1. Upload to YouTube Shorts (uses local file path)
-    yt_result = run_tool(
-        yt_action,
-        yt_account_id,
-        yt_user_id,
-        {
+    # 1. Upload to YouTube Shorts (uses Composio remote file object or public URL)
+    yt_result = {"status": "skipped_no_account"}
+    if yt_account_id:
+        yt_args = {
             "title": pkg["youtube_title"][:95],
             "description": f"{pkg['topic']}\n\n{pkg['instagram_caption']}",
             "privacyStatus": "public",
             "categoryId": "28",
             "tags": ["shorts", "esp32", "electronics", "embedded", "iot"],
-            "videoFilePath": local_video_path,
-        },
-    )
+        }
+
+        # Try 1: Composio's native FileUploadable object (direct HTTPS URL)
+        yt_result = run_tool(
+            yt_action,
+            yt_account_id,
+            yt_user_id,
+            {
+                **yt_args,
+                "videoFilePath": {
+                    "name": os.path.basename(video_path),
+                    "mimetype": "video/mp4",
+                    "s3key": ig_video_ref,
+                },
+            },
+        )
+
+        # Try 2: Fallback to passing the public HTTPS URL directly if schema expects a string/URL
+        if yt_result.get("status") != "ok":
+            print("YouTube upload Try 1 failed; trying direct URL string...")
+            yt_result = run_tool(
+                yt_action,
+                yt_account_id,
+                yt_user_id,
+                {
+                    **yt_args,
+                    "videoFilePath": ig_video_ref,
+                },
+            )
 
     # 2. Auto-fetch real Instagram Business User ID
     ig_business_id = os.environ.get("INSTAGRAM_USER_ID", "").strip()
