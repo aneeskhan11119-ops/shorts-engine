@@ -15,7 +15,8 @@
     "The SPI Bus Speed Paradox",
     "The Flash Memory Wear-Out Trap",
     "The Crystal Load Capacitor Mismatch",
-    "The Relay Back EMF Spike"
+    "The Relay Back EMF Spike",
+    "The Brownout Reset Trap"
   ],
   "history": [
     {
@@ -487,12 +488,37 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T12:09:55.526023+00:00",
+      "topic": "The Brownout Reset Trap",
+      "audio_duration_s": 24.89,
+      "publish": {
+        "status": "completed",
+        "public_video_url": "https://raw.githubusercontent.com/aneeskhan11119-ops/shorts-engine/4eff28b7902cbcc2be1c62581cfdbad11ace165d/final.mp4",
+        "youtube": {
+          "status": "ok",
+          "video_id": "6fFcTa0rPp8"
+        },
+        "instagram": {
+          "status": "ok",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "id": "17988386723908181"
+            },
+            "successful": true,
+            "error": null,
+            "log_id": "log_aUx2qweGFQ6P"
+          }
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 16,
-  "published": 6
+  "runs": 17,
+  "published": 7
 }
