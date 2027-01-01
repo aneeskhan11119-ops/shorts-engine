@@ -404,6 +404,26 @@ def publish_via_composio(pkg, video_path="final.mp4"):
     except Exception as e:
         print(f"Composio v3 connected_accounts check failed: {e}")
 
+    try:
+        tools_res = requests.get(
+            "https://backend.composio.dev/api/v3/tools",
+            headers=headers,
+            params={"toolkit_slug": "instagram", "limit": 100},
+            timeout=30,
+        )
+        if tools_res.ok:
+            items = tools_res.json().get("items") or []
+            ig_slugs = [
+                t.get("slug")
+                for t in items
+                if any(k in str(t.get("slug")).upper() for k in ("PUBLISH", "MEDIA", "POST"))
+            ]
+            print(f"IG tool slugs: {ig_slugs}")
+        else:
+            print(f"Could not list IG tools: {tools_res.status_code} {tools_res.text[:200]}")
+    except Exception as e:
+        print(f"Could not list IG tools: {e}")
+
     def find_account(app_hint):
         for acc in accounts:
             toolkit = acc.get("toolkit") or {}
