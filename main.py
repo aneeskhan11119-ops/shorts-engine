@@ -551,9 +551,9 @@ def publish_via_composio(pkg, video_path="final.mp4"):
 
         if creation_id:
             ig_result = {"status": "error", "detail": "Container never became ready"}
-            for attempt in range(6):
-                wait_s = 20 if attempt == 0 else 10
-                print(f"Waiting {wait_s}s for Instagram to process Reel (attempt {attempt + 1}/6)...")
+            for attempt in range(12):
+                wait_s = 30 if attempt == 0 else 20
+                print(f"Waiting {wait_s}s for Instagram to process Reel (attempt {attempt + 1}/12)...")
                 time.sleep(wait_s)
                 ig_result = run_tool(
                     "INSTAGRAM_CREATE_POST",
