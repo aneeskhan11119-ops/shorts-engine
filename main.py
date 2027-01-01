@@ -425,6 +425,7 @@ def publish_via_composio(pkg, video_path="final.mp4"):
     ig_account_id, ig_user_id = find_account("instagram")
 
     yt_action = os.environ.get("COMPOSIO_YT_ACTION", "YOUTUBE_UPLOAD_VIDEO").strip()
+    ig_business_id = os.environ.get("INSTAGRAM_USER_ID", "122132521875504830").strip()
 
     def run_tool(tool_slug, connected_account_id, user_id, arguments):
         if not connected_account_id:
@@ -443,10 +444,12 @@ def publish_via_composio(pkg, video_path="final.mp4"):
                 parsed = res.json()
             except Exception:
                 parsed = res.text[:400]
-            if not res.ok:
+            if isinstance(parsed, dict) and parsed.get("successful") is False:
+                print(f"Composio {tool_slug} error: {parsed.get('error')}")
+            elif not res.ok:
                 print(f"Composio {tool_slug} response: {str(parsed)[:400]}")
             return {
-                "status": "ok" if res.ok else "error",
+                "status": "ok" if (res.ok and (not isinstance(parsed, dict) or parsed.get("successful", True))) else "error",
                 "http_status": res.status_code,
                 "response": parsed,
             }
@@ -462,7 +465,9 @@ def publish_via_composio(pkg, video_path="final.mp4"):
             "title": pkg["youtube_title"][:95],
             "description": f"{pkg['topic']}\n\n{pkg['instagram_caption']}",
             "privacyStatus": "public",
-            "file_path": os.path.abspath(video_path),
+            "categoryId": "28",
+            "tags": ["shorts", "esp32", "electronics", "embedded", "iot"],
+            "videoFilePath": os.path.abspath(video_path),
         },
     )
 
@@ -471,6 +476,7 @@ def publish_via_composio(pkg, video_path="final.mp4"):
         ig_account_id,
         ig_user_id,
         {
+            "ig_user_id": ig_business_id,
             "caption": pkg["instagram_caption"],
             "media_type": "REELS",
             "video_url": os.path.abspath(video_path),
@@ -492,7 +498,10 @@ def publish_via_composio(pkg, video_path="final.mp4"):
             "INSTAGRAM_CREATE_POST",
             ig_account_id,
             ig_user_id,
-            {"creation_id": str(creation_id)},
+            {
+                "ig_user_id": ig_business_id,
+                "creation_id": str(creation_id),
+            },
         )
     else:
         ig_result = {
