@@ -375,7 +375,7 @@ def assemble_final_video(clip_paths, audio_path, srt_path, output_path="final.mp
 
 
 def upload_to_public_url(file_path):
-    # Primary: push final.mp4 to your GitHub repo so Meta gets a fast, reliable raw.githubusercontent.com URL
+    # Primary: push final.mp4 to GitHub and serve via immutable commit SHA (avoids CDN 404 caching)
     repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
     ref = os.environ.get("GITHUB_REF_NAME", "main").strip() or "main"
     if repo and os.environ.get("GITHUB_ACTIONS", "").lower() == "true":
@@ -387,9 +387,22 @@ def upload_to_public_url(file_path):
             if diff_res.returncode != 0:
                 subprocess.run(["git", "commit", "-m", "chore: update final.mp4 for publishing [skip ci]"], check=True)
                 subprocess.run(["git", "push", "origin", ref], check=True)
-            url = f"https://raw.githubusercontent.com/{repo}/{ref}/{os.path.basename(file_path)}"
-            print(f"Uploaded public video URL (GitHub raw): {url}")
-            time.sleep(5)
+
+            commit_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+            url = f"https://raw.githubusercontent.com/{repo}/{commit_sha}/{os.path.basename(file_path)}"
+            print(f"Checking public video URL (GitHub raw SHA): {url}")
+
+            for attempt in range(12):
+                try:
+                    head = requests.head(url, timeout=15, allow_redirects=True)
+                    if head.status_code == 200:
+                        print(f"Public video URL is live (200 OK) on attempt {attempt + 1}: {url}")
+                        return url
+                    print(f"URL returned {head.status_code} (attempt {attempt + 1}/12); waiting 5s...")
+                except Exception as e:
+                    print(f"HEAD check error (attempt {attempt + 1}/12): {e}")
+                time.sleep(5)
+
             return url
         except Exception as e:
             print(f"GitHub raw upload failed ({e}); falling back to tmpfiles.org...")
@@ -425,8 +438,9 @@ def publish_via_composio(pkg, video_path="final.mp4"):
         print("COMPOSIO_API_KEY not set; skipping publish step.")
         return {"status": "skipped_no_key", "youtube": "skipped", "instagram": "skipped"}
 
+    local_video_path = os.path.abspath(video_path)
     public_video_url = upload_to_public_url(video_path)
-    video_ref = public_video_url or os.path.abspath(video_path)
+    ig_video_ref = public_video_url or local_video_path
 
     headers = {
         "x-api-key": COMPOSIO_API_KEY,
@@ -503,7 +517,7 @@ def publish_via_composio(pkg, video_path="final.mp4"):
             print(f"Composio {tool_slug} failed: {e}")
             return {"status": "error", "detail": str(e)}
 
-    # 1. Upload to YouTube Shorts
+    # 1. Upload to YouTube Shorts (uses local file path)
     yt_result = run_tool(
         yt_action,
         yt_account_id,
@@ -514,7 +528,7 @@ def publish_via_composio(pkg, video_path="final.mp4"):
             "privacyStatus": "public",
             "categoryId": "28",
             "tags": ["shorts", "esp32", "electronics", "embedded", "iot"],
-            "videoFilePath": video_ref,
+            "videoFilePath": local_video_path,
         },
     )
 
@@ -530,7 +544,7 @@ def publish_via_composio(pkg, video_path="final.mp4"):
                     ig_business_id = str(d.get("id") or d.get("user_id") or "").strip()
                     print(f"Fetched Instagram user ID: {ig_business_id}")
 
-    # 3. Create Reel container and publish
+    # 3. Create Reel container and publish (uses immutable public GitHub raw SHA URL)
     if ig_account_id and ig_business_id:
         ig_container = run_tool(
             "INSTAGRAM_CREATE_MEDIA_CONTAINER",
@@ -540,7 +554,7 @@ def publish_via_composio(pkg, video_path="final.mp4"):
                 "ig_user_id": ig_business_id,
                 "caption": pkg["instagram_caption"],
                 "media_type": "REELS",
-                "video_url": video_ref,
+                "video_url": ig_video_ref,
             },
         )
 
