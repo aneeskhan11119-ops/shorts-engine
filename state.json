@@ -2,7 +2,8 @@
   "used_topics": [
     "ESP32 Deep Sleep Power Hack",
     "The 10-Cent Chip That Saves Burned ESP32s",
-    "The I2C Address Collision Trap"
+    "The I2C Address Collision Trap",
+    "The Pull-Up Resistor Trap"
   ],
   "history": [
     {
@@ -46,12 +47,26 @@
           "status": "skipped_no_account"
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T07:28:30.694804+00:00",
+      "topic": "The Pull-Up Resistor Trap",
+      "audio_duration_s": 24.72,
+      "publish": {
+        "status": "completed",
+        "youtube": {
+          "status": "skipped_no_account"
+        },
+        "instagram": {
+          "status": "skipped_no_account"
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 3,
+  "runs": 4,
   "published": 0
 }
