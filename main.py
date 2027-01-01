@@ -246,35 +246,74 @@ def format_srt_time(seconds):
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
 
-def generate_srt_captions(audio_path, srt_path="captions.srt"):
-    model = WhisperModel("tiny", device="cpu", compute_type="int8")
-    segments, _ = model.transcribe(audio_path, word_timestamps=True)
-
+def write_fallback_srt(narration, audio_path, srt_path):
+    words = [w for w in narration.split() if w.strip()]
+    if not words:
+        words = ["HARDWARE", "BUILD", "IN", "PROGRESS"]
+    duration = get_media_duration(audio_path)
+    chunks = [" ".join(words[i : i + 3]).upper() for i in range(0, len(words), 3)]
+    step = duration / max(len(chunks), 1)
     blocks = []
-    idx = 1
-    for seg in segments:
-        words = seg.words or []
-        chunk = []
-        for w in words:
-            chunk.append(w)
-            if len(chunk) == 3:
+    for idx, chunk in enumerate(chunks):
+        start = format_srt_time(idx * step)
+        end = format_srt_time(max((idx + 1) * step, idx * step + 0.35))
+        blocks.append(f"{idx + 1}\n{start} --> {end}\n{chunk}")
+    with open(srt_path, "w", encoding="utf-8") as f:
+        f.write("\n\n".join(blocks) + "\n")
+    print(f"Generated fallback captions: {srt_path}")
+    return srt_path
+
+
+def generate_srt_captions(audio_path, narration="", srt_path="captions.srt"):
+    wav_path = "audio_16k.wav"
+    try:
+        subprocess.run(
+            [
+                "ffmpeg", "-y",
+                "-i", audio_path,
+                "-ac", "1",
+                "-ar", "16000",
+                wav_path,
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        source_audio = wav_path if os.path.exists(wav_path) else audio_path
+
+        model = WhisperModel("tiny", device="cpu", compute_type="int8")
+        segments, _ = model.transcribe(source_audio, word_timestamps=True)
+
+        blocks = []
+        idx = 1
+        for seg in segments:
+            words = seg.words or []
+            chunk = []
+            for w in words:
+                chunk.append(w)
+                if len(chunk) == 3:
+                    start = format_srt_time(chunk[0].start)
+                    end = format_srt_time(max(chunk[-1].end, chunk[0].start + 0.25))
+                    text = " ".join(x.word.strip() for x in chunk).upper()
+                    blocks.append(f"{idx}\n{start} --> {end}\n{text}")
+                    idx += 1
+                    chunk = []
+            if chunk:
                 start = format_srt_time(chunk[0].start)
                 end = format_srt_time(max(chunk[-1].end, chunk[0].start + 0.25))
                 text = " ".join(x.word.strip() for x in chunk).upper()
                 blocks.append(f"{idx}\n{start} --> {end}\n{text}")
                 idx += 1
-                chunk = []
-        if chunk:
-            start = format_srt_time(chunk[0].start)
-            end = format_srt_time(max(chunk[-1].end, chunk[0].start + 0.25))
-            text = " ".join(x.word.strip() for x in chunk).upper()
-            blocks.append(f"{idx}\n{start} --> {end}\n{text}")
-            idx += 1
 
-    with open(srt_path, "w", encoding="utf-8") as f:
-        f.write("\n\n".join(blocks) + ("\n" if blocks else ""))
-    print(f"Generated captions: {srt_path}")
-    return srt_path
+        if blocks:
+            with open(srt_path, "w", encoding="utf-8") as f:
+                f.write("\n\n".join(blocks) + "\n")
+            print(f"Generated captions: {srt_path}")
+            return srt_path
+    except Exception as e:
+        print(f"Whisper captioning failed ({e}); using timed fallback captions.")
+
+    return write_fallback_srt(narration, audio_path, srt_path)
 
 
 def assemble_final_video(clip_paths, audio_path, srt_path, output_path="final.mp4"):
@@ -439,7 +478,7 @@ def main():
         print(f"Upgrade note: {pkg['upgrade_note']}")
 
     audio_path = generate_voiceover(pkg["narration"], "audio.mp3")
-    srt_path = generate_srt_captions(audio_path, "captions.srt")
+    srt_path = generate_srt_captions(audio_path, narration=pkg["narration"], srt_path="captions.srt")
 
     audio_dur = get_media_duration(audio_path)
     prompts = pkg["visual_prompts"]
