@@ -12,7 +12,8 @@
     "The UART Baud Rate Mismatch Trap",
     "The Silent ADC Voltage Trap",
     "The PWM Frequency Audio Whine",
-    "The SPI Bus Speed Paradox"
+    "The SPI Bus Speed Paradox",
+    "The Flash Memory Wear-Out Trap"
   ],
   "history": [
     {
@@ -391,12 +392,46 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T10:35:24.418625+00:00",
+      "topic": "The Flash Memory Wear-Out Trap",
+      "audio_duration_s": 23.57,
+      "publish": {
+        "status": "completed",
+        "public_video_url": "https://raw.githubusercontent.com/aneeskhan11119-ops/shorts-engine/a88028c7d08a33b45cc10c4f4c5107e450f76917/final.mp4",
+        "youtube": {
+          "status": "error",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "message": "[Errno 2] No such file or directory: '/home/runner/work/shorts-engine/shorts-engine/final.mp4'",
+              "status_code": 200
+            },
+            "successful": false,
+            "error": "[Errno 2] No such file or directory: '/home/runner/work/shorts-engine/shorts-engine/final.mp4'",
+            "log_id": "log_jR2_cphuoNme"
+          }
+        },
+        "instagram": {
+          "status": "ok",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "id": "18135278014843654"
+            },
+            "successful": true,
+            "error": null,
+            "log_id": "log_U2Hfcvms2_RN"
+          }
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 13,
-  "published": 3
+  "runs": 14,
+  "published": 4
 }
