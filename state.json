@@ -14,7 +14,8 @@
     "The PWM Frequency Audio Whine",
     "The SPI Bus Speed Paradox",
     "The Flash Memory Wear-Out Trap",
-    "The Crystal Load Capacitor Mismatch"
+    "The Crystal Load Capacitor Mismatch",
+    "The Relay Back EMF Spike"
   ],
   "history": [
     {
@@ -461,12 +462,37 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T11:15:14.498797+00:00",
+      "topic": "The Relay Back EMF Spike",
+      "audio_duration_s": 23.88,
+      "publish": {
+        "status": "completed",
+        "public_video_url": "https://raw.githubusercontent.com/aneeskhan11119-ops/shorts-engine/9e020bae6ec23a4a29f83b18b1d41ba26cbc5a89/final.mp4",
+        "youtube": {
+          "status": "ok",
+          "video_id": "GQ-ZsZbe7KM"
+        },
+        "instagram": {
+          "status": "ok",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "id": "18210799261374859"
+            },
+            "successful": true,
+            "error": null,
+            "log_id": "log_ENW2S98q91P8"
+          }
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 15,
-  "published": 5
+  "runs": 16,
+  "published": 6
 }
