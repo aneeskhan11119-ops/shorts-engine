@@ -8,7 +8,8 @@
     "The Decoupling Capacitor Secret",
     "The Serial Monitor Ghost Write",
     "The Phantom I2C Pull-Up Failure",
-    "The Thermal Pad Heat Trap"
+    "The Thermal Pad Heat Trap",
+    "The UART Baud Rate Mismatch Trap"
   ],
   "history": [
     {
@@ -247,12 +248,47 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T08:19:16.618363+00:00",
+      "topic": "The UART Baud Rate Mismatch Trap",
+      "audio_duration_s": 24.89,
+      "publish": {
+        "status": "completed",
+        "public_video_url": "https://tmpfiles.org/dl/wteAe8HCI458/final.mp4",
+        "youtube": {
+          "status": "error",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "message": "[Errno 2] No such file or directory: 'https://tmpfiles.org/dl/wteAe8HCI458/final.mp4'",
+              "status_code": 200
+            },
+            "successful": false,
+            "error": "[Errno 2] No such file or directory: 'https://tmpfiles.org/dl/wteAe8HCI458/final.mp4'",
+            "log_id": "log_MS8L4bDWcj1u"
+          }
+        },
+        "instagram": {
+          "status": "error",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "message": "Failed to create post (status 400). Response: {\"error\":{\"message\":\"Media ID is not available\",\"type\":\"OAuthException\",\"code\":9007,\"error_subcode\":2207027,\"is_transient\":false,\"error_user_title\":\"Cannot Publish\",\"error_user_msg\":\"The media is not ready for publishing, please wait for a moment\",\"fbtrace_id\":\"ApJSL1Svye3CuBUCE2HUClJ\"}}",
+              "status_code": 400
+            },
+            "successful": false,
+            "error": "Failed to create post (status 400). Response: {\"error\":{\"message\":\"Media ID is not available\",\"type\":\"OAuthException\",\"code\":9007,\"error_subcode\":2207027,\"is_transient\":false,\"error_user_title\":\"Cannot Publish\",\"error_user_msg\":\"The media is not ready for publishing, please wait for a moment\",\"fbtrace_id\":\"ApJSL1Svye3CuBUCE2HUClJ\"}}",
+            "log_id": "log_5cqkYN2EkD8I"
+          }
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 9,
+  "runs": 10,
   "published": 3
 }
