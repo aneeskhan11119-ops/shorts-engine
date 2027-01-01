@@ -234,3 +234,249 @@ def generate_free_clip(prompt, output_path="clip_0.mp4", duration=5.0, fps=30, z
     subprocess.run(cmd, check=True)
     print(f"Generated free clip: {output_path} ({prompt[:40]})")
     return output_path
+
+
+def format_srt_time(seconds):
+    total_ms = max(0, int(round(seconds * 1000)))
+    ms = total_ms % 1000
+    total_s = total_ms // 1000
+    s = total_s % 60
+    m = (total_s // 60) % 60
+    h = total_s // 3600
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+
+def generate_srt_captions(audio_path, srt_path="captions.srt"):
+    model = WhisperModel("tiny", device="cpu", compute_type="int8")
+    segments, _ = model.transcribe(audio_path, word_timestamps=True)
+
+    blocks = []
+    idx = 1
+    for seg in segments:
+        words = seg.words or []
+        chunk = []
+        for w in words:
+            chunk.append(w)
+            if len(chunk) == 3:
+                start = format_srt_time(chunk[0].start)
+                end = format_srt_time(max(chunk[-1].end, chunk[0].start + 0.25))
+                text = " ".join(x.word.strip() for x in chunk).upper()
+                blocks.append(f"{idx}\n{start} --> {end}\n{text}")
+                idx += 1
+                chunk = []
+        if chunk:
+            start = format_srt_time(chunk[0].start)
+            end = format_srt_time(max(chunk[-1].end, chunk[0].start + 0.25))
+            text = " ".join(x.word.strip() for x in chunk).upper()
+            blocks.append(f"{idx}\n{start} --> {end}\n{text}")
+            idx += 1
+
+    with open(srt_path, "w", encoding="utf-8") as f:
+        f.write("\n\n".join(blocks) + ("\n" if blocks else ""))
+    print(f"Generated captions: {srt_path}")
+    return srt_path
+
+
+def assemble_final_video(clip_paths, audio_path, srt_path, output_path="final.mp4"):
+    concat_list = "clips.txt"
+    merged_video = "merged_video.mp4"
+    with open(concat_list, "w", encoding="utf-8") as f:
+        for p in clip_paths:
+            f.write(f"file '{os.path.abspath(p)}'\n")
+
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-f", "concat", "-safe", "0",
+            "-i", concat_list,
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-pix_fmt", "yuv420p",
+            merged_video,
+        ],
+        check=True,
+    )
+
+    subtitle_filter = (
+        f"subtitles={srt_path}:force_style="
+        "'FontName=Arial,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=3,Outline=2,Alignment=2,MarginV=180'"
+    )
+
+    cmd = [
+        "ffmpeg", "-y",
+        "-i", merged_video,
+        "-i", audio_path,
+        "-vf", subtitle_filter,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        "-c:a", "aac", "-b:a", "192k",
+        "-shortest",
+        output_path,
+    ]
+    try:
+        subprocess.run(cmd, check=True)
+    except Exception as e:
+        print(f"Subtitle burn-in failed ({e}); muxing audio without burned subtitles.")
+        subprocess.run(
+            [
+                "ffmpeg", "-y",
+                "-i", merged_video,
+                "-i", audio_path,
+                "-c:v", "copy",
+                "-c:a", "aac", "-b:a", "192k",
+                "-shortest",
+                output_path,
+            ],
+            check=True,
+        )
+
+    print(f"Assembled final video: {output_path}")
+    return output_path
+
+
+def publish_via_composio(pkg, video_path="final.mp4"):
+    enabled = os.environ.get("PUBLISH_ENABLED", "true").strip().lower() in ("1", "true", "yes")
+    if not enabled:
+        print("PUBLISH_ENABLED is false; skipping social publish.")
+        return {"status": "skipped_disabled", "youtube": "skipped", "instagram": "skipped"}
+
+    if not COMPOSIO_API_KEY:
+        print("COMPOSIO_API_KEY not set; skipping publish step.")
+        return {"status": "skipped_no_key", "youtube": "skipped", "instagram": "skipped"}
+
+    headers = {
+        "x-api-key": COMPOSIO_API_KEY,
+        "Content-Type": "application/json",
+    }
+
+    accounts = []
+    try:
+        acc_res = requests.get(
+            "https://backend.composio.dev/api/v1/connectedAccounts",
+            headers=headers,
+            timeout=30,
+        )
+        print(f"Composio connectedAccounts status: {acc_res.status_code}")
+        if acc_res.ok:
+            data = acc_res.json()
+            accounts = data.get("items") or data.get("connectedAccounts") or []
+    except Exception as e:
+        print(f"Composio connectedAccounts check failed: {e}")
+
+    def find_account_id(app_hint):
+        for acc in accounts:
+            app_name = str(acc.get("appName") or acc.get("toolkit") or "").lower()
+            status = str(acc.get("status") or "").upper()
+            if app_hint in app_name and status in ("ACTIVE", "CONNECTED", ""):
+                return acc.get("id") or acc.get("connectedAccountId")
+        return None
+
+    yt_account_id = find_account_id("youtube")
+    ig_account_id = find_account_id("instagram")
+
+    yt_action = os.environ.get("COMPOSIO_YT_ACTION", "YOUTUBE_UPLOAD_VIDEO").strip()
+    ig_action = os.environ.get("COMPOSIO_IG_ACTION", "INSTAGRAM_PUBLISH_REEL").strip()
+
+    def run_action(action_name, connected_account_id, input_payload):
+        if not connected_account_id:
+            print(f"No active Composio account found for {action_name}; skipping.")
+            return {"status": "skipped_no_account"}
+        url = f"https://backend.composio.dev/api/v2/actions/{action_name}/execute"
+        body = {
+            "connectedAccountId": connected_account_id,
+            "input": input_payload,
+        }
+        try:
+            res = requests.post(url, headers=headers, json=body, timeout=120)
+            print(f"Composio {action_name} status: {res.status_code}")
+            try:
+                parsed = res.json()
+            except Exception:
+                parsed = res.text[:400]
+            return {
+                "status": "ok" if res.ok else "error",
+                "http_status": res.status_code,
+                "response": parsed,
+            }
+        except Exception as e:
+            print(f"Composio {action_name} failed: {e}")
+            return {"status": "error", "detail": str(e)}
+
+    yt_result = run_action(
+        yt_action,
+        yt_account_id,
+        {
+            "title": pkg["youtube_title"][:95],
+            "description": f"{pkg['topic']}\n\n{pkg['instagram_caption']}",
+            "privacyStatus": "public",
+            "file_path": os.path.abspath(video_path),
+        },
+    )
+
+    ig_result = run_action(
+        ig_action,
+        ig_account_id,
+        {
+            "caption": pkg["instagram_caption"],
+            "media_type": "REELS",
+            "file_path": os.path.abspath(video_path),
+        },
+    )
+
+    return {
+        "status": "completed",
+        "youtube": yt_result,
+        "instagram": ig_result,
+    }
+
+
+def main():
+    state = load_state()
+    state["runs"] += 1
+
+    pkg = generate_script_package(state["used_topics"])
+    topic = pkg["topic"]
+    print(f"Selected new topic: {topic}")
+    if pkg.get("upgrade_note"):
+        print(f"Upgrade note: {pkg['upgrade_note']}")
+
+    audio_path = generate_voiceover(pkg["narration"], "audio.mp3")
+    srt_path = generate_srt_captions(audio_path, "captions.srt")
+
+    audio_dur = get_media_duration(audio_path)
+    prompts = pkg["visual_prompts"]
+    per_clip_dur = max(round(audio_dur / len(prompts), 2), 2.0)
+
+    clip_paths = []
+    for i, v_prompt in enumerate(prompts):
+        out_clip = f"clip_{i}.mp4"
+        generate_free_clip(
+            v_prompt,
+            output_path=out_clip,
+            duration=per_clip_dur,
+            fps=30,
+            zoom_in=(i % 2 == 0),
+        )
+        clip_paths.append(out_clip)
+
+    final_path = assemble_final_video(clip_paths, audio_path, srt_path, "final.mp4")
+    pub_result = publish_via_composio(pkg, final_path)
+
+    state["used_topics"].append(topic)
+    state["used_topics"] = state["used_topics"][-100:]
+    yt_ok = pub_result.get("youtube", {}).get("status") == "ok"
+    ig_ok = pub_result.get("instagram", {}).get("status") == "ok"
+    if yt_ok or ig_ok:
+        state["published"] += 1
+    state["history"].append(
+        {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "topic": topic,
+            "audio_duration_s": round(audio_dur, 2),
+            "publish": pub_result,
+        }
+    )
+    state["history"] = state["history"][-50:]
+    save_state(state)
+
+
+if __name__ == "__main__":
+    main()
