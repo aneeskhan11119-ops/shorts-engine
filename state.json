@@ -9,7 +9,8 @@
     "The Serial Monitor Ghost Write",
     "The Phantom I2C Pull-Up Failure",
     "The Thermal Pad Heat Trap",
-    "The UART Baud Rate Mismatch Trap"
+    "The UART Baud Rate Mismatch Trap",
+    "The Silent ADC Voltage Trap"
   ],
   "history": [
     {
@@ -283,12 +284,47 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T08:27:59.060346+00:00",
+      "topic": "The Silent ADC Voltage Trap",
+      "audio_duration_s": 25.99,
+      "publish": {
+        "status": "completed",
+        "public_video_url": "https://tmpfiles.org/dl/wOe5esHrmII7/final.mp4",
+        "youtube": {
+          "status": "error",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "message": "[Errno 2] No such file or directory: 'https://tmpfiles.org/dl/wOe5esHrmII7/final.mp4'",
+              "status_code": 200
+            },
+            "successful": false,
+            "error": "[Errno 2] No such file or directory: 'https://tmpfiles.org/dl/wOe5esHrmII7/final.mp4'",
+            "log_id": "log_a4fWs0D1B71_"
+          }
+        },
+        "instagram": {
+          "status": "error",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "message": "Failed to create post (status 400). Response: {\"error\":{\"message\":\"Fatal\",\"type\":\"OAuthException\",\"code\":-1,\"error_subcode\":2207085,\"is_transient\":false,\"error_user_title\":\"Generic Internal Error\",\"error_user_msg\":\"An internal server error occurred. Please try again later.\",\"fbtrace_id\":\"A58kqfrOsq_LspKyz0t7R8C\"}}",
+              "status_code": 400
+            },
+            "successful": false,
+            "error": "Failed to create post (status 400). Response: {\"error\":{\"message\":\"Fatal\",\"type\":\"OAuthException\",\"code\":-1,\"error_subcode\":2207085,\"is_transient\":false,\"error_user_title\":\"Generic Internal Error\",\"error_user_msg\":\"An internal server error occurred. Please try again later.\",\"fbtrace_id\":\"A58kqfrOsq_LspKyz0t7R8C\"}}",
+            "log_id": "log_DOgEKcj8QROg"
+          }
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 10,
+  "runs": 11,
   "published": 3
 }
