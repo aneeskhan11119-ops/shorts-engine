@@ -4,7 +4,8 @@
     "The 10-Cent Chip That Saves Burned ESP32s",
     "The I2C Address Collision Trap",
     "The Pull-Up Resistor Trap",
-    "The Logic Level Shifter Mistake"
+    "The Logic Level Shifter Mistake",
+    "The Decoupling Capacitor Secret"
   ],
   "history": [
     {
@@ -97,12 +98,47 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T07:52:33.642213+00:00",
+      "topic": "The Decoupling Capacitor Secret",
+      "audio_duration_s": 25.97,
+      "publish": {
+        "status": "completed",
+        "youtube": {
+          "status": "ok",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "message": "Invalid request data provided\n- Following fields are missing: {'videoFilePath', 'tags', 'categoryId'}",
+              "status_code": 400
+            },
+            "successful": false,
+            "error": "Invalid request data provided\n- Following fields are missing: {'videoFilePath', 'tags', 'categoryId'}",
+            "log_id": "log_n98rE6NVTb57"
+          }
+        },
+        "instagram": {
+          "status": "error",
+          "http_status": 404,
+          "response": {
+            "error": {
+              "message": "Tool INSTAGRAM_PUBLISH_REEL not found",
+              "code": 2401,
+              "slug": "Tool_ToolNotFound",
+              "status": 404,
+              "request_id": "bd4871c3-5ad0-4ef1-909d-d311cdec0337",
+              "suggested_fix": "Check your input."
+            }
+          }
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 5,
-  "published": 1
+  "runs": 6,
+  "published": 2
 }
