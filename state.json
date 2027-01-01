@@ -1,8 +1,27 @@
 {
-  "used_topics": [],
-  "history": [],
+  "used_topics": [
+    "ESP32 Deep Sleep Power Hack"
+  ],
+  "history": [
+    {
+      "timestamp": "2027-01-01T06:58:39.676245+00:00",
+      "topic": "ESP32 Deep Sleep Power Hack",
+      "audio_duration_s": 20.9,
+      "publish": {
+        "status": "completed",
+        "youtube": {
+          "status": "skipped_no_account"
+        },
+        "instagram": {
+          "status": "skipped_no_account"
+        }
+      }
+    }
+  ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
-  ]
+  ],
+  "runs": 1,
+  "published": 0
 }
