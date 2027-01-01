@@ -404,26 +404,6 @@ def publish_via_composio(pkg, video_path="final.mp4"):
     except Exception as e:
         print(f"Composio v3 connected_accounts check failed: {e}")
 
-    try:
-        tools_res = requests.get(
-            "https://backend.composio.dev/api/v3/tools",
-            headers=headers,
-            params={"toolkit_slug": "instagram", "limit": 100},
-            timeout=30,
-        )
-        if tools_res.ok:
-            items = tools_res.json().get("items") or []
-            ig_slugs = [
-                t.get("slug")
-                for t in items
-                if any(k in str(t.get("slug")).upper() for k in ("PUBLISH", "MEDIA", "POST"))
-            ]
-            print(f"IG tool slugs: {ig_slugs}")
-        else:
-            print(f"Could not list IG tools: {tools_res.status_code} {tools_res.text[:200]}")
-    except Exception as e:
-        print(f"Could not list IG tools: {e}")
-
     def find_account(app_hint):
         for acc in accounts:
             toolkit = acc.get("toolkit") or {}
@@ -445,7 +425,6 @@ def publish_via_composio(pkg, video_path="final.mp4"):
     ig_account_id, ig_user_id = find_account("instagram")
 
     yt_action = os.environ.get("COMPOSIO_YT_ACTION", "YOUTUBE_UPLOAD_VIDEO").strip()
-    ig_action = os.environ.get("COMPOSIO_IG_ACTION", "INSTAGRAM_PUBLISH_REEL").strip()
 
     def run_tool(tool_slug, connected_account_id, user_id, arguments):
         if not connected_account_id:
@@ -487,16 +466,40 @@ def publish_via_composio(pkg, video_path="final.mp4"):
         },
     )
 
-    ig_result = run_tool(
-        ig_action,
+    ig_container = run_tool(
+        "INSTAGRAM_CREATE_MEDIA_CONTAINER",
         ig_account_id,
         ig_user_id,
         {
             "caption": pkg["instagram_caption"],
             "media_type": "REELS",
-            "file_path": os.path.abspath(video_path),
+            "video_url": os.path.abspath(video_path),
         },
     )
+
+    creation_id = None
+    if ig_container.get("status") == "ok":
+        resp_data = ig_container.get("response") or {}
+        if isinstance(resp_data, dict):
+            creation_id = (
+                resp_data.get("data", {}).get("id")
+                or resp_data.get("id")
+                or resp_data.get("creation_id")
+            )
+
+    if creation_id:
+        ig_result = run_tool(
+            "INSTAGRAM_CREATE_POST",
+            ig_account_id,
+            ig_user_id,
+            {"creation_id": str(creation_id)},
+        )
+    else:
+        ig_result = {
+            "status": "error",
+            "step": "create_container",
+            "response": ig_container,
+        }
 
     return {
         "status": "completed",
