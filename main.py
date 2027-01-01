@@ -550,15 +550,25 @@ def publish_via_composio(pkg, video_path="final.mp4"):
                 )
 
         if creation_id:
-            ig_result = run_tool(
-                "INSTAGRAM_CREATE_POST",
-                ig_account_id,
-                ig_user_id,
-                {
-                    "ig_user_id": ig_business_id,
-                    "creation_id": str(creation_id),
-                },
-            )
+            ig_result = {"status": "error", "detail": "Container never became ready"}
+            for attempt in range(6):
+                wait_s = 20 if attempt == 0 else 10
+                print(f"Waiting {wait_s}s for Instagram to process Reel (attempt {attempt + 1}/6)...")
+                time.sleep(wait_s)
+                ig_result = run_tool(
+                    "INSTAGRAM_CREATE_POST",
+                    ig_account_id,
+                    ig_user_id,
+                    {
+                        "ig_user_id": ig_business_id,
+                        "creation_id": str(creation_id),
+                    },
+                )
+                if ig_result.get("status") == "ok":
+                    break
+                err_text = str(ig_result.get("response", ""))
+                if "not ready" not in err_text.lower() and "2207027" not in err_text:
+                    break
         else:
             ig_result = {
                 "status": "error",
