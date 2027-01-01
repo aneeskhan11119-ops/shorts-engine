@@ -1,6 +1,7 @@
 {
   "used_topics": [
-    "ESP32 Deep Sleep Power Hack"
+    "ESP32 Deep Sleep Power Hack",
+    "The 10-Cent Chip That Saves Burned ESP32s"
   ],
   "history": [
     {
@@ -16,12 +17,26 @@
           "status": "skipped_no_account"
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T07:15:07.581851+00:00",
+      "topic": "The 10-Cent Chip That Saves Burned ESP32s",
+      "audio_duration_s": 24.24,
+      "publish": {
+        "status": "completed",
+        "youtube": {
+          "status": "skipped_no_account"
+        },
+        "instagram": {
+          "status": "skipped_no_account"
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 1,
+  "runs": 2,
   "published": 0
 }
