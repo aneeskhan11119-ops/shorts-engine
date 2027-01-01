@@ -13,7 +13,8 @@
     "The Silent ADC Voltage Trap",
     "The PWM Frequency Audio Whine",
     "The SPI Bus Speed Paradox",
-    "The Flash Memory Wear-Out Trap"
+    "The Flash Memory Wear-Out Trap",
+    "The Crystal Load Capacitor Mismatch"
   ],
   "history": [
     {
@@ -426,12 +427,46 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T10:42:36.776194+00:00",
+      "topic": "The Crystal Load Capacitor Mismatch",
+      "audio_duration_s": 25.3,
+      "publish": {
+        "status": "completed",
+        "public_video_url": "https://raw.githubusercontent.com/aneeskhan11119-ops/shorts-engine/73b32407bc0a8766af68b48c0d0948c5e1c1d414/final.mp4",
+        "youtube": {
+          "status": "error",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "message": "[Errno 2] No such file or directory: 'https://raw.githubusercontent.com/aneeskhan11119-ops/shorts-engine/73b32407bc0a8766af68b48c0d0948c5e1c1d414/final.mp4'",
+              "status_code": 200
+            },
+            "successful": false,
+            "error": "[Errno 2] No such file or directory: 'https://raw.githubusercontent.com/aneeskhan11119-ops/shorts-engine/73b32407bc0a8766af68b48c0d0948c5e1c1d414/final.mp4'",
+            "log_id": "log_hmpSAVJk2_EP"
+          }
+        },
+        "instagram": {
+          "status": "ok",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "id": "18057065627607390"
+            },
+            "successful": true,
+            "error": null,
+            "log_id": "log_PMyeMKeNr_X4"
+          }
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 14,
-  "published": 4
+  "runs": 15,
+  "published": 5
 }
