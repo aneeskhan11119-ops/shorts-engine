@@ -3,7 +3,8 @@
     "ESP32 Deep Sleep Power Hack",
     "The 10-Cent Chip That Saves Burned ESP32s",
     "The I2C Address Collision Trap",
-    "The Pull-Up Resistor Trap"
+    "The Pull-Up Resistor Trap",
+    "The Logic Level Shifter Mistake"
   ],
   "history": [
     {
@@ -61,12 +62,47 @@
           "status": "skipped_no_account"
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T07:38:12.482005+00:00",
+      "topic": "The Logic Level Shifter Mistake",
+      "audio_duration_s": 24.91,
+      "publish": {
+        "status": "completed",
+        "youtube": {
+          "status": "ok",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "message": "Invalid request data provided\n- Following fields are missing: {'videoFilePath', 'tags', 'categoryId'}",
+              "status_code": 400
+            },
+            "successful": false,
+            "error": "Invalid request data provided\n- Following fields are missing: {'videoFilePath', 'tags', 'categoryId'}",
+            "log_id": "log_lB7KFentTgEj"
+          }
+        },
+        "instagram": {
+          "status": "error",
+          "http_status": 404,
+          "response": {
+            "error": {
+              "message": "Tool INSTAGRAM_PUBLISH_REEL not found",
+              "code": 2401,
+              "slug": "Tool_ToolNotFound",
+              "status": 404,
+              "request_id": "36626cff-c9ae-49b4-a776-cc661045988e",
+              "suggested_fix": "Check your input."
+            }
+          }
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 4,
-  "published": 0
+  "runs": 5,
+  "published": 1
 }
