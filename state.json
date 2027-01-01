@@ -10,7 +10,8 @@
     "The Phantom I2C Pull-Up Failure",
     "The Thermal Pad Heat Trap",
     "The UART Baud Rate Mismatch Trap",
-    "The Silent ADC Voltage Trap"
+    "The Silent ADC Voltage Trap",
+    "The PWM Frequency Audio Whine"
   ],
   "history": [
     {
@@ -319,12 +320,47 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2027-01-01T10:19:57.608822+00:00",
+      "topic": "The PWM Frequency Audio Whine",
+      "audio_duration_s": 23.74,
+      "publish": {
+        "status": "completed",
+        "public_video_url": "https://raw.githubusercontent.com/aneeskhan11119-ops/shorts-engine/main/final.mp4",
+        "youtube": {
+          "status": "error",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "message": "[Errno 2] No such file or directory: 'https://raw.githubusercontent.com/aneeskhan11119-ops/shorts-engine/main/final.mp4'",
+              "status_code": 200
+            },
+            "successful": false,
+            "error": "[Errno 2] No such file or directory: 'https://raw.githubusercontent.com/aneeskhan11119-ops/shorts-engine/main/final.mp4'",
+            "log_id": "log_wksdoKvX3whM"
+          }
+        },
+        "instagram": {
+          "status": "error",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "message": "Failed to create post (status 400). Response: {\"error\":{\"message\":\"Invalid parameter\",\"type\":\"OAuthException\",\"code\":100,\"error_subcode\":2207076,\"is_transient\":false,\"error_user_title\":\"Media download has failed.\",\"error_user_msg\":\"Media download has failed.: The media could not be fetched from the provided URI. Video download failed with: HTTP error code 404. Not Found\",\"fbtrace_id\":\"AuMJ7QJLlN4pOPyi1AqD0ZJ\"}}",
+              "status_code": 400
+            },
+            "successful": false,
+            "error": "Failed to create post (status 400). Response: {\"error\":{\"message\":\"Invalid parameter\",\"type\":\"OAuthException\",\"code\":100,\"error_subcode\":2207076,\"is_transient\":false,\"error_user_title\":\"Media download has failed.\",\"error_user_msg\":\"Media download has failed.: The media could not be fetched from the provided URI. Video download failed with: HTTP error code 404. Not Found\",\"fbtrace_id\":\"AuMJ7QJLlN4pOPyi1AqD0ZJ\"}}",
+            "log_id": "log_h3dV7zGiLToA"
+          }
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 11,
+  "runs": 12,
   "published": 3
 }
