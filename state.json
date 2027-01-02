@@ -17,7 +17,8 @@
     "The Crystal Load Capacitor Mismatch",
     "The Relay Back EMF Spike",
     "The Brownout Reset Trap",
-    "The Logic Analyzer Sampling Trap"
+    "The Logic Analyzer Sampling Trap",
+    "The Ground Loop Hum"
   ],
   "history": [
     {
@@ -539,12 +540,37 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2027-01-02T11:06:37.368725+00:00",
+      "topic": "The Ground Loop Hum",
+      "audio_duration_s": 23.93,
+      "publish": {
+        "status": "completed",
+        "public_video_url": "https://raw.githubusercontent.com/aneeskhan11119-ops/shorts-engine/2427f10b0dc6866082f4d15166b2fe9bbac1ea4e/final.mp4",
+        "youtube": {
+          "status": "ok",
+          "video_id": "Nm7wJGsDdME"
+        },
+        "instagram": {
+          "status": "ok",
+          "http_status": 200,
+          "response": {
+            "data": {
+              "id": "17950103403392995"
+            },
+            "successful": true,
+            "error": null,
+            "log_id": "log_U7OAZQghRkN0"
+          }
+        }
+      }
     }
   ],
   "winning_patterns": [
     "Open with a direct counter-intuitive question or surprising visual in the first 2 seconds.",
     "Keep sentences punchy and under 12 words for fast pacing."
   ],
-  "runs": 18,
-  "published": 8
+  "runs": 19,
+  "published": 9
 }
